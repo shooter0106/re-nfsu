@@ -36,8 +36,8 @@ public:
     void request(const DisplaySettings& wanted);
     bool pending() const { return pending_; }
     void apply_request(Window& window, Device& device);
-    // Schreibt die Einstellungen des OPTIONS-Menüs in nfsu.ini (nicht in automatischen Läufen).
-    void save_options(const GameOptions& options);
+    // Writes the options menu settings (options and graphics switches) to nfsu.ini (not in automated runs).
+    void save_menu_settings(const Settings& settings);
     // Lage der 640x480-Oberfläche im Bildpuffer.
     ScreenRect ui_rect(const Device& device) const;
     // Maus einfangen erlaubt (nicht in automatischen Läufen, die sollen den Zeiger des Entwicklers nicht sperren).

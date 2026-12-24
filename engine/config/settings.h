@@ -11,10 +11,12 @@
 //   borders    = blur | black                        Ränder um das Menü
 //   skip_intro = 1 | 0                               Intro-Filme überspringen (Vorgabe 1)
 //   traffic    = original | off                      Verkehr wie im Original (Vorgabe) oder keiner
+//   gfx_*                                            graphics switches (config/graphics_options.h), default level 3
 // Dazu die Schlüssel des OPTIONS-Menüs (Ton, Spiel, Belegung): config/game_options.h.
 #include <string>
 
 #include "config/game_options.h"
+#include "config/graphics_options.h"
 #include "gfx/viewport.h"
 
 namespace nfsu {
@@ -31,6 +33,7 @@ struct Settings {
     DisplaySettings display;
     bool skip_intro = true;
     bool traffic = true;  // traffic = original
+    GraphicsSettings graphics;
     GameOptions options;
 };
 

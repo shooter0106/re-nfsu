@@ -270,6 +270,7 @@ std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& langu
                 r.push_back(missing(0x111ec4d4, {}, Kind::Action));  // Customize (Lage der Anzeigen)
                 if (mirror_row_) r.push_back(toggle(0xd02c18bc, o.hud_mirror, Setting::Mirror));  // 0x4bf2d0
                 r.push_back(track_map());
+                r.push_back(row(0x3b35ff73, {}, Kind::Action, Setting::ConfigureGraphics));  // Configure Graphics Card
                 break;
             }
             r.push_back(track_map());
@@ -304,6 +305,34 @@ std::vector<OptionsScreens::Row> OptionsScreens::rows(const LanguageTable& langu
                             Setting::Resolution));
             r.push_back(own("Integer Scaling:", d.integer_scale ? on : off, Setting::IntegerScale));
             r.push_back(own("Borders:", widen(d.blur_borders ? "Blur" : "Black"), Setting::Borders));
+            Row more = own("Graphics Options:", {}, Setting::ConfigureGraphicsOptions);
+            more.kind = Kind::Action;
+            r.push_back(more);
+            break;
+        }
+        case OptionsCategory::GraphicsOptions: {
+            const GraphicsSettings& g = s.graphics;
+            auto gfx = [&](const char* label, const std::u16string& value, Setting setting) {
+                Row v;
+                v.label = widen(label);
+                v.value = value;
+                v.setting = setting;
+                return v;
+            };
+            static const char* const kPresetNames[] = {"Low", "Medium", "High", "Ultra"};
+            const int level = graphics_preset_level(g);
+            static const char* const kRoadNames[] = {"Off", "World", "World and Cars"};
+            const int road = std::clamp(g.road_reflection, 0, 2);
+            r.push_back(gfx("Detail Level:", widen(level >= 0 ? kPresetNames[level] : "Custom"), Setting::GraphicsPreset));
+            r.push_back(gfx("Headlights:", g.headlights ? on : off, Setting::GraphicsHeadlights));
+            r.push_back(gfx("Road Reflection:", widen(kRoadNames[road]), Setting::GraphicsRoadReflection));
+            r.push_back(gfx("Car Reflections:", g.car_reflection ? on : off, Setting::GraphicsCarReflection));
+            r.push_back(gfx("Car Shadow:", g.car_shadow ? on : off, Setting::GraphicsCarShadow));
+            r.push_back(gfx("Motion Blur:", g.motion_blur ? on : off, Setting::GraphicsMotionBlur));
+            r.push_back(gfx("Particles:", g.particles ? on : off, Setting::GraphicsParticles));
+            r.push_back(gfx("Light Glow:", g.flares ? on : off, Setting::GraphicsFlares));
+            r.push_back(gfx("Texture Animation:", g.texture_animation ? on : off, Setting::GraphicsTextureAnimation));
+            r.push_back(gfx("Low Detail:", g.low_detail ? on : off, Setting::GraphicsLowDetail));
             break;
         }
     }
@@ -315,6 +344,7 @@ void OptionsScreens::change(const Row& row, int step) {
     Settings& s = settings();
     GameOptions& o = s.options;
     DisplaySettings& d = s.display;
+    GraphicsSettings& gs = s.graphics;
     switch (row.setting) {
         case Setting::Volume: {
             int& v = o.volume[row.volume];
@@ -381,9 +411,44 @@ void OptionsScreens::change(const Row& row, int step) {
         case Setting::Borders:
             d.blur_borders = !d.blur_borders;
             break;
+        case Setting::GraphicsPreset: {
+            const int level = graphics_preset_level(gs);
+            const int next = level < 0 ? (step > 0 ? 0 : kGraphicsPresetCount - 1)
+                                       : step_in(level, step, kGraphicsPresetCount);
+            gs = graphics_preset(next);
+            break;
+        }
+        case Setting::GraphicsHeadlights:
+            gs.headlights = gs.headlights ? 0 : 1;
+            break;
+        case Setting::GraphicsRoadReflection:
+            gs.road_reflection = step_in(gs.road_reflection, step, 3);
+            break;
+        case Setting::GraphicsCarReflection:
+            gs.car_reflection = !gs.car_reflection;
+            break;
+        case Setting::GraphicsCarShadow:
+            gs.car_shadow = !gs.car_shadow;
+            break;
+        case Setting::GraphicsMotionBlur:
+            gs.motion_blur = !gs.motion_blur;
+            break;
+        case Setting::GraphicsParticles:
+            gs.particles = !gs.particles;
+            break;
+        case Setting::GraphicsFlares:
+            gs.flares = !gs.flares;
+            break;
+        case Setting::GraphicsTextureAnimation:
+            gs.texture_animation = !gs.texture_animation;
+            break;
+        case Setting::GraphicsLowDetail:
+            gs.low_detail = !gs.low_detail;
+            break;
         case Setting::None:
         case Setting::ControllerSetup:
         case Setting::ConfigureGraphics:
+        case Setting::ConfigureGraphicsOptions:
             break;
     }
 }
@@ -405,10 +470,20 @@ void OptionsScreens::setup_list(PackagePlayer& player, const LanguageTable& lang
     for (size_t i = 0; i < player.object_count(); ++i)
         if (player.package().objects[i].label_hash == 1334274927u) player.set_visible(int(i), false);  // "Accept"
     if (race_) {
+        bool titled = false;
         for (const RaceEntry& e : kRaceEntries)
-            if (e.category == category_) set_named_text(player, "OptionTitle", language_label(language, e.title));
+            if (e.category == category_) {
+                set_named_text(player, "OptionTitle", language_label(language, e.title));
+                titled = true;
+            }
+        if (!titled && (category_ == OptionsCategory::Graphics || category_ == OptionsCategory::GraphicsOptions)) {
+            std::u16string title = text(language, 2429576738u);
+            if (title.empty()) title = widen("GRAPHICS");
+            set_named_text(player, "OptionTitle", title);
+        }
     } else {
-        static const uint32_t titles[] = {0x0cc8d672, 0xa928eae9, 1826249782u, 0x66e81a04, 777800662u, 2429576738u};
+        static const uint32_t titles[] = {0x0cc8d672, 0xa928eae9, 1826249782u, 0x66e81a04, 777800662u,
+                                          2429576738u, 2429576738u};
         const int title = find_named(player, "MenuTitle");
         if (title >= 0) player.set_label(title, titles[int(category_)]);
     }
@@ -511,10 +586,19 @@ std::optional<Screen> OptionsScreens::press_list(MenuKey key, PackagePlayer& pla
                 category_ = OptionsCategory::Graphics;
                 row_ = 0;
                 return Screen::OptionsList;
+            } else if (row.setting == Setting::ConfigureGraphicsOptions) {
+                category_ = OptionsCategory::GraphicsOptions;
+                row_ = 0;
+                return Screen::OptionsList;
             }
             break;
         case MenuKey::Back:
             changes_.save = true;
+            if (category_ == OptionsCategory::GraphicsOptions) {
+                category_ = OptionsCategory::Graphics;
+                row_ = 4;  // "Graphics Options:" row
+                return Screen::OptionsList;
+            }
             if (category_ == OptionsCategory::Graphics) {
                 changes_.display = true;
                 category_ = OptionsCategory::Display;

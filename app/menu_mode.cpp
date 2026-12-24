@@ -165,7 +165,7 @@ void MenuMode::update_options() {
     const frontend::OptionsChanges changes = menu_.flow().take_option_changes();
     if (changes.audio) ctx_.audio.set_volumes(ctx_.settings.options);
     if (changes.display) ctx_.display.request(ctx_.settings.display);
-    if (changes.save) ctx_.display.save_options(ctx_.settings.options);
+    if (changes.save) ctx_.display.save_menu_settings(ctx_.settings);
 }
 
 // Auto der Hintergrundszene: im Hauptmenü FE_SKYLINE (Screen_MU_Main_PC 0x4b2c30, hier der SKYLINE mit Serienlack),
@@ -420,6 +420,7 @@ void MenuMode::draw_stage(const ScreenRect& ui, const CoverPose* cover, bool wid
     scene.projection = Mat4::perspective(fov, vw / vh, 0.1f, 1000.0f);
     scene.lighting = CarLightingScene::FrontEnd;  // Lichttabelle 0x6f3e18, Schatten _SHADOWFE
     scene.time = scene_ ? scene_->motion().time : 0.0f;
+    scene.shadow = ctx_.settings.graphics.car_shadow;
 
     // Auto bei x = 0, Front nach +x, z = Radradius - Bodenabstand + 0,02 (0x4b18f7..); Räder drehen mit dem
     // Straßenweg (Umfang 2 pi r). ponytail: Radius fest 0,32 m statt aus dem Radteil.

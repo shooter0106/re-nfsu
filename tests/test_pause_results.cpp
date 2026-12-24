@@ -417,6 +417,22 @@ NFSU_TEST_DATA(pause_menu_flow) {
     press(menu, MenuKey::Down);
     press(menu, MenuKey::Left);
     check(settings.options.track_map == TrackMapMode::TwoD && menu.take_effects().hud, "Karte 2-D");
+    press(menu, MenuKey::Down);
+    press(menu, MenuKey::Accept);
+    check(!text_of(menu.player(), "OptionTitle").empty() && text_of(menu.player(), "OptionTitle") != "Display",
+          "Grafik offen: " + text_of(menu.player(), "OptionTitle"));
+    press(menu, MenuKey::Down, 4);
+    press(menu, MenuKey::Accept);
+    check(text_of(menu.player(), "OptionNametext_1") == "Detail Level:" &&
+              text_of(menu.player(), "OptionData_1") == "Ultra",
+          "Grafikoptionen offen");
+    press(menu, MenuKey::Down, 5);
+    press(menu, MenuKey::Right);
+    check(!settings.graphics.motion_blur, "Bewegungsunschärfe aus");
+    press(menu, MenuKey::Back);
+    check(focused(menu.player()) == "OptionName_5", "zurück bei Graphics Options");
+    press(menu, MenuKey::Back);
+    check(menu.take_changes().display, "Grafik verlassen");
     press(menu, MenuKey::Back);
 
     // With the bumper camera Display has a third row, "Rearview Mirror" (0x4c1f43), off at first.

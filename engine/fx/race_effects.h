@@ -67,6 +67,9 @@ public:
     RaceEffects(IDirect3DDevice9* device, const std::string& data_dir, EffectsOptions options = {});
     ~RaceEffects();
 
+    // Takes over changed switches from the options screen (graphics level/preset, Screen_PC_Customize_Graphics 0x416a40).
+    void set_options(EffectsOptions options);
+
     // Lichter und Auspuffmarker eines Autos (Index wie in update) aus Cars/<car>/GEOMETRY.BIN, nur Marker der
     // Solids in solid_hashes (die Teile des zusammengebauten Autos; leer = alle). Fehlende Datei: keine Lichter.
     void add_car(size_t index, const std::string& car, const std::vector<uint32_t>& solid_hashes);

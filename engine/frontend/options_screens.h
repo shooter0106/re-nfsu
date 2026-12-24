@@ -24,9 +24,10 @@ namespace nfsu::frontend {
 constexpr uint32_t kFeatureDisabledText = 0xf3bd7d4e;  // "Sorry, this feature is currently disabled."
 constexpr uint32_t kServerDownText = 0xd97a0791;       // "The master server is currently down. Please try again later."
 
-// Rubriken der Liste. Graphics ist der Bildschirm hinter "Configure Graphics Card" mit den Anzeigeeinstellungen
-// der Engine (Fenstermodus, Auflösung, Ganzzahl, Ränder). Hud gibt es nur im Pausemenü.
-enum class OptionsCategory { Audio, Camera, Car, Controller, Display, Graphics, Hud };
+// List categories. Graphics is the screen behind "Configure Graphics Card" with the engine display settings
+// (window mode, resolution, integer scaling, borders); GraphicsOptions holds the detail level preset and the
+// individual graphics switches from config/graphics_options. Hud exists only in the pause menu.
+enum class OptionsCategory { Audio, Camera, Car, Controller, Display, Graphics, GraphicsOptions, Hud };
 
 // Was die App nach einer Änderung tun muss.
 struct OptionsChanges {
@@ -90,6 +91,17 @@ private:
         Resolution,
         IntegerScale,
         Borders,
+        ConfigureGraphicsOptions,
+        GraphicsPreset,
+        GraphicsHeadlights,
+        GraphicsRoadReflection,
+        GraphicsCarReflection,
+        GraphicsCarShadow,
+        GraphicsMotionBlur,
+        GraphicsParticles,
+        GraphicsFlares,
+        GraphicsTextureAnimation,
+        GraphicsLowDetail,
     };
     struct Row {
         std::u16string label;

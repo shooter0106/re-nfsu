@@ -91,11 +91,12 @@ void Display::apply_request(Window& window, Device& device) {
     s_.mode = current_;  // exklusiv kann auf randlos zurückfallen
 }
 
-void Display::save_options(const GameOptions& options) {
+void Display::save_menu_settings(const Settings& settings) {
     if (automated_) return;
     Settings file;
     load_settings(ini_path_, file);
-    file.options = options;
+    file.options = settings.options;
+    file.graphics = settings.graphics;
     if (!save_settings(ini_path_, file)) log_line("Optionen: %s nicht schreibbar", ini_path_.c_str());
 }
 

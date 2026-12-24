@@ -15,6 +15,7 @@
 #include "game_audio.h"
 #include "gfx/device.h"
 #include "gfx/model.h"
+#include "graphics_wiring.h"
 #include "platform/os.h"
 #include "platform/window.h"
 #include "race_sound_input.h"
@@ -140,7 +141,7 @@ RaceSession::RaceSession(Context& ctx, const ModeRequest& request)
 
     // Effekte: Lichter und Auspuffmarker je Auto. Die Straßenlampen zeichnet City (0x544f30 mit Sektionswahl
     // 0x544e90), deshalb hier kein set_track, sonst lägen sie doppelt im Bild.
-    fx_ = std::make_unique<fx::RaceEffects>(d3d, opt.data_dir);
+    fx_ = std::make_unique<fx::RaceEffects>(d3d, opt.data_dir, effects_options(ctx_.settings.graphics));
     for (size_t k = 0; k < sim_->racer_count(); ++k) fx_->add_car(k, sim_->racer(k).car, car_solids[k]);
     load_traffic(d3d);
 
@@ -322,7 +323,9 @@ void RaceSession::update_pause(float dt) {
     pause_->update(dt * 1000.0f);
     for (const frontend::UiSound s : pause_->take_sounds()) ctx_.audio.menu_sound(static_cast<audio::MenuSound>(s));
     apply_options(pause_->take_effects());
-    if (pause_->take_changes().save) ctx_.display.save_options(ctx_.settings.options);
+    const frontend::OptionsChanges changes = pause_->take_changes();
+    if (changes.display) ctx_.display.request(ctx_.settings.display);
+    if (changes.save) ctx_.display.save_menu_settings(ctx_.settings);
     switch (pause_->take_action()) {
         case frontend::PauseAction::Resume:
             resume();
@@ -465,6 +468,7 @@ void RaceSession::update(float dt) {
             c.traffic = true;
             fx_cars.push_back(c);
         }
+    fx_->set_options(effects_options(ctx_.settings.graphics));
     fx_->update(game_dt, fx_cars, chase_->eye(), chase_->view());
     for (const BodyContact& c : sim_->take_body_contacts()) fx_->contact(c);
 
@@ -678,43 +682,48 @@ void RaceSession::draw() {
     view.time = float(clock_);
     const Mat4 player = sim_->racer(0).vehicle->world_matrix();
     view.headlight_car = &player;
+    const GraphicsSettings graphics = ctx_.settings.graphics;
+    view.options = world_render_options(graphics);
 
     CarScene scene;
     scene.view = view.view;
     scene.projection = view.projection;
     scene.lighting = CarLightingScene::InGame;
     scene.time = float(clock_);
+    scene.shadow = graphics.car_shadow;
 
-    if (!environment_) {
-        try {
-            environment_ = std::make_unique<CarEnvironment>(d3d);
-        } catch (const std::exception& e) {
-            log_line("Rennen: keine Cubemap (%s), Autos ohne Spiegelung", e.what());
+    if (graphics.car_reflection) {
+        if (!environment_) {
+            try {
+                environment_ = std::make_unique<CarEnvironment>(d3d);
+            } catch (const std::exception& e) {
+                log_line("Rennen: keine Cubemap (%s), Autos ohne Spiegelung", e.what());
+            }
         }
-    }
-    if (environment_) {
-        environment_->render(
-            d3d, view.eye, view.view,
-            [&](const Mat4& v, const Mat4& p, int) {
-                setup_fixed_function(d3d);
-                CityView face = view;
-                face.view = v;
-                face.projection = p;
-                face.forward = view_forward(v);
-                face.viewport_width = float(CarEnvironment::kEdge);
-                face.headlight_car = nullptr;
-                face.options.road_reflection = 0;  // in die Seiten kommt nur die Welt, nie ein Auto
-                face.options.headlights = 0;
-                city_->draw(d3d, textures_, face);
-            },
-            clear_color());
-        scene.environment = environment_.get();
-        setup_fixed_function(d3d);
+        if (environment_) {
+            environment_->render(
+                d3d, view.eye, view.view,
+                [&](const Mat4& v, const Mat4& p, int) {
+                    setup_fixed_function(d3d);
+                    CityView face = view;
+                    face.view = v;
+                    face.projection = p;
+                    face.forward = view_forward(v);
+                    face.viewport_width = float(CarEnvironment::kEdge);
+                    face.headlight_car = nullptr;
+                    face.options.road_reflection = 0;  // in die Seiten kommt nur die Welt, nie ein Auto
+                    face.options.headlights = 0;
+                    city_->draw(d3d, textures_, face);
+                },
+                clear_color());
+            scene.environment = environment_.get();
+            setup_fixed_function(d3d);
+        }
     }
 
     const bool mirror = mirror_shown();
     if (mirror) draw_mirror(d3d, scene);
-
+    fx_->set_options(effects_options(graphics));
     fx_->begin_scene(clear_color());
     view.draw_reflected_cars = [&](IDirect3DDevice9* d) {
         CarScene mirror = CarScene::from_device(d);

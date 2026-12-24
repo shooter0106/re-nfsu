@@ -11,6 +11,7 @@
 #include "core/log.h"
 #include "gfx/device.h"
 #include "gfx/model.h"
+#include "graphics_wiring.h"
 #include "physics/track_collision.h"
 #include "platform/window.h"
 #include "scene/world_effects.h"
@@ -76,36 +77,41 @@ void TrackViewer::draw() {
     CityView view = city_view(ctx_.device, camera_.position, camera_.position + camera_.forward(), false);
     view.time = float(clock_);
     view.headlight_car = &car_world_;  // Scheinwerfer des stehenden Autos (Ansicht 8, 0x40a140)
+    const GraphicsSettings graphics = ctx_.settings.graphics;
+    view.options = world_render_options(graphics);
 
     CarScene scene;
     scene.view = view.view;
     scene.projection = view.projection;
     scene.lighting = CarLightingScene::InGame;
-    if (!environment_) {
-        try {
-            environment_ = std::make_unique<CarEnvironment>(d3d);
-        } catch (const std::exception& e) {
-            log_line("Strecke: keine Cubemap (%s)", e.what());
+    scene.shadow = graphics.car_shadow;
+    if (graphics.car_reflection) {
+        if (!environment_) {
+            try {
+                environment_ = std::make_unique<CarEnvironment>(d3d);
+            } catch (const std::exception& e) {
+                log_line("Strecke: keine Cubemap (%s)", e.what());
+            }
         }
-    }
-    if (environment_) {
-        environment_->render(
-            d3d, view.eye, view.view,
-            [&](const Mat4& v, const Mat4& p, int) {
-                setup_fixed_function(d3d);
-                CityView face = view;
-                face.view = v;
-                face.projection = p;
-                face.forward = normalize(Vec3{v.m[0][2], v.m[1][2], v.m[2][2]});
-                face.viewport_width = float(CarEnvironment::kEdge);
-                face.headlight_car = nullptr;
-                face.options.road_reflection = 0;
-                face.options.headlights = 0;
-                city_->draw(d3d, textures_, face);
-            },
-            clear_color());
-        scene.environment = environment_.get();
-        setup_fixed_function(d3d);
+        if (environment_) {
+            environment_->render(
+                d3d, view.eye, view.view,
+                [&](const Mat4& v, const Mat4& p, int) {
+                    setup_fixed_function(d3d);
+                    CityView face = view;
+                    face.view = v;
+                    face.projection = p;
+                    face.forward = normalize(Vec3{v.m[0][2], v.m[1][2], v.m[2][2]});
+                    face.viewport_width = float(CarEnvironment::kEdge);
+                    face.headlight_car = nullptr;
+                    face.options.road_reflection = 0;
+                    face.options.headlights = 0;
+                    city_->draw(d3d, textures_, face);
+                },
+                clear_color());
+            scene.environment = environment_.get();
+            setup_fixed_function(d3d);
+        }
     }
     const CarPose pose = car_pose_at(car_world_);
     view.draw_reflected_cars = [&](IDirect3DDevice9* d) {
@@ -146,6 +152,7 @@ void CarViewer::draw() {
     scene.view = view;
     scene.projection = proj;
     scene.lighting = CarLightingScene::FrontEnd;  // Garage: Lichttabelle 0x6f3e18, Schatten _SHADOWFE
+    scene.shadow = ctx_.settings.graphics.car_shadow;
     car_->draw(d3d, textures_, scene, car_pose_at(Mat4::identity()));
 }
 

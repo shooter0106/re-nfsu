@@ -55,6 +55,11 @@ void RaceEffects::set_track(int track_id) {
 
 RaceEffects::~RaceEffects() = default;
 
+void RaceEffects::set_options(EffectsOptions options) {
+    options_ = options;
+    system_.set_low_detail(options_.low_detail);
+}
+
 CarMarkers load_car_markers(const std::string& car_dir, const std::string& car,
                             const std::vector<uint32_t>& solid_hashes) {
     CarMarkers out;

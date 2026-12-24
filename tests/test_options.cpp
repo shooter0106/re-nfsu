@@ -299,6 +299,21 @@ NFSU_TEST_DATA(options_screens_flow) {
     const OptionsChanges changed = flow.take_option_changes();
     check(settings.display.width == 1280 && settings.display.height == 960 && changed.save && !changed.display,
           "nächste Größe 1280x960, Fenster noch unverändert");
+    press(flow, MenuKey::Down, 3);
+    press(flow, MenuKey::Accept);
+    check(text_of(flow, "OptionNametext_1") == "Detail Level:" && text_of(flow, "OptionData_1") == "Ultra",
+          "Grafikoptionen offen");
+    press(flow, MenuKey::Right);
+    check(text_of(flow, "OptionData_1") == "Low" && settings.graphics == graphics_preset(0),
+          "Detailstufe setzt die Schalter");
+    press(flow, MenuKey::Down);
+    press(flow, MenuKey::Right);
+    check(settings.graphics.headlights == 1 && text_of(flow, "OptionData_1") == "Custom",
+          "Einzelschalter macht die Stufe zu Custom");
+    check(flow.take_option_changes().save, "Grafikänderung wird gespeichert");
+    press(flow, MenuKey::Back);
+    check(flow.screen() == Screen::OptionsList && focused(flow) == "OptionName_5",
+          "zurück auf der Graphics-Seite bei Graphics Options");
     press(flow, MenuKey::Back);
     check(flow.take_option_changes().display, "beim Verlassen stellt die App das Fenster um");
     check(flow.screen() == Screen::OptionsList && focused(flow) == "OptionName_4", "zurück auf Configure Graphics");
