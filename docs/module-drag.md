@@ -167,7 +167,8 @@ nur im Drag und ohne Motorschaden:
 ```
 
 Über h = 0.7 wird der Antriebsanteil des Moments mal `(1 - (h - 0.7) / 0.3) / 1.1` genommen (V 0x46cff0): knapp über 0.7
-sind das 0.909, bei 1.0 null. Von 0 bis zum Schaden sind es gut 3.7 s an der Redline.
+sind das 0.909, bei 1.0 null und bei 1.5 (Totalschaden) negativ; es gibt keine Klemme bei 0. Von 0 bis zum Schaden sind es gut
+3.7 s an der Redline.
 
 ### 5. Ausscheiden und Ergebnis
 
