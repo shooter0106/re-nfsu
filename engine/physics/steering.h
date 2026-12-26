@@ -38,6 +38,9 @@ struct SteeringFrame {
     float throttle = 0, brake = 0, handbrake = 0;
     bool drift = false;  // drift mode: other counter steering table
     float now = 0, dt = 0;
+    bool direct_steer = false;   // [0x736514]: direct steering, no rate history
+    float collision_age = -1.0f; // seconds since the last body contact, negative = none
+    float top_speed = 0;         // m/s, theoretical top speed for the collision speed share
 };
 
 class Steering {
@@ -47,7 +50,7 @@ public:
     float degrees() const { return degrees_; }  // steering angle (Driver+0x70)
 
 private:
-    float limit_deg(const SteeringFrame& f, float average);
+    float base_limit_deg(const SteeringFrame& f, float average) const;
 
     float degrees_ = 0;
     float input_prev_ = 0;               // Driver+0x78

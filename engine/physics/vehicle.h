@@ -38,6 +38,7 @@ struct VehicleControls {
     int shift = 0;        // +1 hoch, -1 runter: einmalige Anforderung je Tastendruck (nur ohne Automatik)
     bool automatic = true;
     bool nitrous = false;  // Nitrotaste gedrückt (einmal je Druck): 0x431900 -> CarState::StartNitrous 0x4654f0
+    bool direct_steer = false;  // [0x736514] != 0: direct steering without rate history
 };
 
 // Darstellungs- und Effektwerte eines Rads, nach jedem step() aktuell.
@@ -351,6 +352,7 @@ private:
     float h_ = 0;               // laufender Teilschritt (0x6f0738)
     float handbrake_ramp_ = 1;  // this+0x7c
     Steering steering_;
+    float last_collision_time_ = -1.0e9f;  // [[car+0x3c]+0x14c], time of the last body contact
     int gear_request_ = -1;                           // RealDriver+0x1d4: -1 Automatik, 0 R, 2.. Gang
     bool reverse_latch_ = false;                      // RealDriver+0x2b0
     float throttle_ = 0, brake_ = 0, handbrake_ = 0;  // RealDriver+0x1dc, +0x1e4, +0x1e0

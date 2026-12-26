@@ -488,6 +488,34 @@ NFSU_TEST_DATA(dynamics_pre_race_hold) {
           fmt("SKYLINE 0-60 mph nach Gas im Countdown %.2f s, aus dem Stand %.2f s", t_rev, t_cold));
 }
 
+NFSU_TEST_DATA(dynamics_steering_history) {
+    // Driver::SetSteer 0x460930 and SteerRateLimit 0x460de0 with SteerHistory 0x584500: input is averaged over
+    // 0.55 s and the rate table over 0.15 s. After one frame the angle rate stays high for a few frames.
+    FlatGround ground;
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    Vehicle v(rx7, ground);
+    v.set_mode(DriveMode::Street, 1);
+    v.glide({0, 0, 0}, 0, 25.0f, true);
+    VehicleControls c;
+    c.throttle = 1;
+    c.steer = 1;
+    v.step(c, kDt);
+    const float first = std::fabs(v.steer_angle()) * 57.29578f;
+    for (int i = 0; i < 3; ++i) v.step(c, kDt);
+    const float later = std::fabs(v.steer_angle()) * 57.29578f;
+    check(first > 2.0f && later > first + 5.0f,
+          fmt("Lenkung nach 1/4 Bildern: %.2f / %.2f Grad", first, later));
+    // Direct mode [0x736514] != 0: curve approximation, no rate history.
+    Vehicle d(rx7, ground);
+    d.set_mode(DriveMode::Street, 1);
+    d.glide({0, 0, 0}, 0, 25.0f, true);
+    VehicleControls direct = c;
+    direct.direct_steer = true;
+    d.step(direct, kDt);
+    const float direct_deg = std::fabs(d.steer_angle()) * 57.29578f;
+    check(direct_deg > 5.0f, fmt("Direktlenkung nach einem Bild: %.2f Grad", direct_deg));
+}
+
 NFSU_TEST_DATA(dynamics_drift_clutch_hold) {
     // RealDriver::Update 0x461773: im Drift DriveTrain+0x74 = Handbremse > 0.6. DriveTrain::Update 0x46db60 schickt
     // dann jeden Zustand nach 1 (offen) und lässt das Gas voll zählen (Engine+0x80 = 1): der Motor dreht frei hoch.
