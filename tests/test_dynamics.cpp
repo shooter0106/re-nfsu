@@ -495,7 +495,7 @@ NFSU_TEST_DATA(dynamics_steering_history) {
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
     Vehicle v(rx7, ground);
     v.set_mode(DriveMode::Street, 1);
-    v.glide({0, 0, 0}, 0, 25.0f, true);
+    v.glide({0, 0, 0}, 0, 25.0f, kInGear);
     VehicleControls c;
     c.throttle = 1;
     c.steer = 1;
@@ -508,7 +508,7 @@ NFSU_TEST_DATA(dynamics_steering_history) {
     // Direct mode [0x736514] != 0: curve approximation, no rate history.
     Vehicle d(rx7, ground);
     d.set_mode(DriveMode::Street, 1);
-    d.glide({0, 0, 0}, 0, 25.0f, true);
+    d.glide({0, 0, 0}, 0, 25.0f, kInGear);
     VehicleControls direct = c;
     direct.direct_steer = true;
     d.step(direct, kDt);
