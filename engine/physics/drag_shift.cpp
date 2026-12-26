@@ -70,8 +70,8 @@ void update_heat(EngineHeat& h, float now, float rpm, float redline_rpm, bool ho
 
 float heat_torque_scale(float heat) {
     if (!(heat > kHeatTorqueFrom)) return 1.0f;
-    // Eigene Klemme bei 0: das Spiel rechnet bei h = 1.5 (Totalschaden) negativ weiter.
-    return std::max(0.0f, (1.0f - (heat - kHeatTorqueFrom) / kHeatTorqueSpan) / kHeatTorqueDiv);
+    // 0x46cff0: (1 - (heat - 0.7) / (1 - 0.7)) / 1.1, without a clamp at 0 (negative at heat = 1.5).
+    return (1.0f - (heat - kHeatTorqueFrom) / kHeatTorqueSpan) / kHeatTorqueDiv;
 }
 
 float boost_scale(float quality, float seconds) {

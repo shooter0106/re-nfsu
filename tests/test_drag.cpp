@@ -117,8 +117,8 @@ NFSU_TEST(drag_shift_rules) {
     drag::update_heat(c, 5.0f, 9000, 7500, true);
     check(std::fabs(c.heat - 0.3f) < 1e-4f, "Hitzeuhr steht vor Grün");
     check(drag::heat_torque_scale(0.7f) == 1.0f && std::fabs(drag::heat_torque_scale(0.7001f) - 0.909f) < 0.002f &&
-              drag::heat_torque_scale(1.0f) < 1e-5f && drag::heat_torque_scale(1.5f) == 0.0f,
-          "Moment: ab 0.7 auf 0.909, bei 1.0 auf 0");
+              drag::heat_torque_scale(1.0f) < 1e-5f && drag::heat_torque_scale(1.5f) < 0.0f,
+          "Moment: ab 0.7 auf 0.909, bei 1.0 auf 0, bei 1.5 negativ");
     check(drag::boost_scale(1, 0) == 3.0f && drag::boost_scale(0.5f, 0.25f) == 1.5f &&
               drag::boost_scale(1, 0.5f) == 1.0f && drag::boost_scale(-1, 0) == 1.0f,
           "Schub 1 + 2q, linear über 0.5 s");
