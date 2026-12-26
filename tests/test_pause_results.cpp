@@ -475,7 +475,7 @@ NFSU_TEST_DATA(pause_menu_flow) {
 
 // Zeitlupe (#4007): auch bei Faktor 0,4 bewegt sich das Auto in jedem Bild, nicht nur in jedem zweiten oder dritten.
 NFSU_TEST_DATA(simulation_slow_motion) {
-    const Fpu24 fpu;
+    [[maybe_unused]] const Fpu24 fpu;
     RaceSetup setup;
     setup.track_id = 1201;
     setup.mode = DriveMode::Drag;
@@ -493,7 +493,7 @@ NFSU_TEST_DATA(simulation_slow_motion) {
 }
 
 NFSU_TEST_DATA(results_quick_race) {
-    const Fpu24 fpu;
+    [[maybe_unused]] const Fpu24 fpu;
     const LanguageTable language = english(game_dir);
     RaceSetup setup;
     setup.track_id = 1201;

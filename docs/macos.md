@@ -7,8 +7,12 @@ Stand 15.12.2026. Die Engine baut auf macOS nativ mit clang (Apple Silicon, arm6
 ```
 brew install cmake sdl2
 sh tools/build-mac.sh -t        # baut nach .local/build-mac und lässt nfsu_test laufen
+sh tools/build-mac.sh -asan -t  # AddressSanitizer build in .local/build-mac-asan and tests
 .local/build-mac/app/nfsu -data ~/Games/nfsu
 ```
+
+`-asan` builds RelWithDebInfo with `-fsanitize=address` in a separate folder (several times slower than
+Release) and cannot be combined with `-a`.
 
 Das erste Konfigurieren lädt anvil (gemeinsamer Code, fester Tag in `CMakeLists.txt`) von GitHub und braucht Netz. Gegen einen lokalen Checkout: `ANVIL_DIR=<pfad> sh tools/build-mac.sh`.
 

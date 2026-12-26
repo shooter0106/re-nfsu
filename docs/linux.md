@@ -5,9 +5,16 @@ The engine builds natively on Linux with gcc or clang, SDL2 and OpenGL. The Wind
 ## Build and run
 
 ```
-sh tools/build-linux.sh -t        # builds into .local/build-linux and runs nfsu_test
+sh tools/build-linux.sh -t              # builds into .local/build-linux and runs nfsu_test
+sh tools/build-linux.sh -asan -t        # AddressSanitizer build in .local/build-linux-asan and tests
+sh tools/build-linux.sh -asan -ubsan -t # ASan + UBSan + LSan run
 .local/build-linux/app/nfsu -data ~/Games/nfsu
 ```
+
+`-asan` builds RelWithDebInfo with `-fsanitize=address` in a separate folder (it is several times slower
+than the Release build). `-ubsan` adds `-fsanitize=undefined -fno-sanitize-recover=undefined` (and builds in
+`.local/build-linux-ubsan` when used alone). `tools/lsan.supp` suppresses process-exit leaks inside SDL/dbus/drm
+and the GL driver.
 
 Requirements: cmake, a C++17 compiler, SDL2 and OpenGL development headers (for example `libsdl2-dev` and `libgl1-mesa-dev` on Debian/Ubuntu). The first configure fetches anvil (shared code, fixed tag in `CMakeLists.txt`) from GitHub and needs network. Against a local checkout: `ANVIL_DIR=<path> sh tools/build-linux.sh`.
 

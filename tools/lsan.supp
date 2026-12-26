@@ -1,0 +1,8 @@
+# LeakSanitizer suppressions for process-exit allocations inside system libraries: the desktop bus, the
+# DRM backend and the GL/EGL driver. SDL destroys its last window by unloading the EGL driver libraries,
+# so their one-time calloc allocations lose their stack symbols at exit; project code allocates through
+# C++ new/vector (ASan's operator new) and reports project frames. Game-owned per-device caches are
+# released by Device before its GL context goes away.
+leak:libdbus-1
+leak:libdrm
+leak:calloc

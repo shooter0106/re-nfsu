@@ -12,6 +12,14 @@ else()
   list(FILTER NFSU_TEST_SOURCES EXCLUDE REGEX "_posix\\.cpp$")
 endif()
 add_executable(nfsu_test ${NFSU_TEST_SOURCES})
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  # GCC 14 reports maybe-uninitialized inside std::regex when test_sim_math is built with sanitizers.
+  set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/test_sim_math.cpp PROPERTIES
+    COMPILE_OPTIONS "-Wno-error=maybe-uninitialized")
+  # GCC 14 + UBSan emits a false array-bounds warning for an initializer_list assignment in test_world_render.
+  set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/test_world_render.cpp PROPERTIES
+    COMPILE_OPTIONS "-Wno-error=array-bounds")
+endif()
 if(WIN32)
   target_link_libraries(nfsu_test PRIVATE nfsu_engine nfsu_launcher_logic)
 else()

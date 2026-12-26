@@ -121,6 +121,9 @@ unset ASAN_OPTIONS
 # To name the lines of a finding AddressSanitizer attaches atos to the program. Without developer mode macOS then waits
 # for a permission nobody sees, and the push hangs. So it prints addresses, and atos reads the lines from the file.
 if [ "$(uname -s)" = Darwin ]; then export ASAN_OPTIONS=symbolize=0; fi
+if [ -f tools/lsan.supp ] && [ "$(uname -s)" != Darwin ]; then
+  export LSAN_OPTIONS="${LSAN_OPTIONS:+$LSAN_OPTIONS:}suppressions=$PWD/tools/lsan.supp"
+fi
 log="$BUILD/tests.log"
 # An empty folder instead of the game: the cases that need its data are skipped, as in the hook on Windows.
 if ! env "$background=1" SDL_AUDIODRIVER=dummy nice "$program" "$BUILD/no-game" > "$log" 2>&1 < /dev/null; then
