@@ -359,10 +359,8 @@ Vehicle::Vehicle(const CarInfo& info, const GroundSource& ground) : info_(info),
     perf_class_ = compute_performance_class(info_, torque_curve_, drivetrain_.up_rpm, perf_measure_,
                                             top_speed_);  // vor dem Faktor auf Eintrag 1
     drivetrain_.up_rpm[1] *= drivetrain_.row[23];         // 0x46d390: [+0x84] *= Zeile[+0x5c]
-    // Zufallsstand je Auto fest (Original: globaler Zustand DAT_007361f8+0x2d0), damit Läufe wiederholbar sind.
-    uint32_t seed = 0x2d0;
-    for (char ch : info_.name) seed = seed * 33u + static_cast<unsigned char>(ch);
-    rng_ = seed;
+    // Shift offsets come from the global race RNG state (DAT_007361f8+0x2d0, 0x46d760); Race::Race seeds it
+    // once from 0x6f227c. Tests reset both states with reset_random_state().
     random_offsets();
 
     reset({0, 0, 0}, 0);
@@ -371,14 +369,8 @@ Vehicle::Vehicle(const CarInfo& info, const GroundSource& ground) : info_(info),
 // DriveTrain 0x46d760: Schaltpunkte zufällig verschieben, Bereiche +0xc8..+0xd4 (Vorgabe [-100, 0] aus
 // 0x6fff30/0x6b71ec.., im Drag je nach Können der KI).
 void Vehicle::random_offsets() {
-    drivetrain_.up_offset = random_range(offset_range_[0], offset_range_[1]);
-    drivetrain_.down_offset = random_range(offset_range_[2], offset_range_[3]);
-}
-
-// Xorshift wie 0x46d760 und 0x564a80 (dort mit dem globalen Zustand 0x6f227c): (u mod 0x7fffffff) * 4.65661e-10.
-float Vehicle::random_range(float lo, float hi) {
-    const uint32_t u = xorshift_next(rng_);
-    return static_cast<float>(u % 0x7fffffffu) * 4.65661e-10f * (hi - lo) + lo;  // 0x6b5e7c
+    drivetrain_.up_offset = shift_random_range(offset_range_[0], offset_range_[1]);
+    drivetrain_.down_offset = shift_random_range(offset_range_[2], offset_range_[3]);
 }
 
 // PhysicsMover 0x477e09..0x477f1b, nach jedem Teilschritt in den Spielzuständen 2 und 3. Uhr in Ticks wie
@@ -391,7 +383,8 @@ void Vehicle::pre_race_hold() {
         s.held = true;
     } else if (s.pressed && s.releases != 0) {
         // NOLINTNEXTLINE(bugprone-incorrect-roundings): ftol(x + 0.5) wie im Original, nie negativ
-        s.duration = static_cast<int64_t>(random_range(kHoldReleaseMin, kHoldReleaseMax) * 4000.0f + 0.5f);
+        s.duration = static_cast<int64_t>(
+            (random_float(kHoldReleaseMax - kHoldReleaseMin) + kHoldReleaseMin) * 4000.0f + 0.5f);
         s.since = ticks();
         s.held = false;
         --s.releases;

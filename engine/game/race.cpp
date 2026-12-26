@@ -6,6 +6,7 @@
 
 #include "core/hash.h"
 #include "core/sim_math.h"
+#include "core/xorshift.h"
 
 namespace nfsu {
 namespace {
@@ -57,6 +58,7 @@ int RacerStatus::display_lap(int target) const {
 
 Race::Race(const TrackData& track, const RaceConfig& config, const GroundSource* ground)
     : track_(track), config_(config), ground_(ground), route_(track_, config.reverse) {
+    seed_shift_rng_from_global();  // Race+0x2d0 from 0x6f227c (0x46d760)
     // 0x434270: Rundenziel; offene Strecke (0x78a318) oder Drag erzwingen 1.
     lap_target_ = config_.laps < 1 ? 1 : config_.laps;
     if (config_.open) lap_target_ = 1;

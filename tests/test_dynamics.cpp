@@ -8,6 +8,7 @@
 #include "assets/chunk.h"
 #include "check.h"
 #include "core/file.h"
+#include "core/xorshift.h"
 #include "fpu24.h"
 #include "game/racing_line.h"
 #include "physics/car_info.h"
@@ -318,6 +319,7 @@ NFSU_TEST_DATA(dynamics_deterministic) {
     const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
     float out[2][4] = {};
     for (int run = 0; run < 2; ++run) {
+        reset_random_state();
         Vehicle v(rx7, ground);
         v.reset({5, -3, 0}, 1.1f);
         for (int i = 0; i < 900; ++i) {

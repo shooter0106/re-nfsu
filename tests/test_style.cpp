@@ -8,6 +8,7 @@
 #include "assets/chunk.h"
 #include "check.h"
 #include "core/file.h"
+#include "core/xorshift.h"
 #include "frontend/feng_hash.h"
 #include "frontend/race_results.h"
 #include "game/career.h"
@@ -365,6 +366,7 @@ NFSU_TEST_DATA(style_table_from_game_data) {
 
 // Ein ganzes Rennen ohne Grafik: Punkte entstehen, im Ziel wird abgerechnet.
 NFSU_TEST_DATA(style_race_sim) {
+    reset_random_state();
     RaceSetup setup;
     setup.track_id = 1001;
     setup.laps = 1;

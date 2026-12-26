@@ -8,6 +8,7 @@
 #include <string>
 
 #include "check.h"
+#include "core/xorshift.h"
 #include "fpu24.h"
 #include "game/race_simulation.h"
 
@@ -44,6 +45,7 @@ struct RaceHash {
 // Drives one race to the end of the style count. NFSU_TEST_STATE_TRACE=<folder> writes the bits of every car in every
 // step to <folder>/<name>.txt: compare the files of two machines to find the first step that differs.
 RaceHash drive(const std::string& game_dir, const RaceSetup& setup, const std::string& name) {
+    reset_random_state();
     RaceSimulation sim(game_dir, setup);
     std::ofstream out;
     if (const char* folder = std::getenv("NFSU_TEST_STATE_TRACE"))

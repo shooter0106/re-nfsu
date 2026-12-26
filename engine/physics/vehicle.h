@@ -187,7 +187,8 @@ public:
 
     // Drag (physics/drag_shift.h, docs/module-drag.md), wirkt nur mit set_mode(DriveMode::Drag).
     void set_drag_factors(float window, float clutch);  // DriveTrain+0xd8 und +0xdc
-    // Bereiche der zufälligen Schaltversätze (+0xc8..+0xd4, 0x46d760), im Drag je nach Können der KI.
+    // Bereiche der zufälligen Schaltversätze (+0xc8..+0xd4, 0x46d760), im Drag je nach Können der KI. Der Zufall
+    // kommt aus dem globalen Race-Zustand (0x6f227c -> Race+0x2d0, engine/core/xorshift.h).
     void set_shift_offsets(float up_lo, float up_hi, float down_lo, float down_hi);
     float shift_quality() const { return drivetrain_.launch; }  // DriveTrain+0x68: -1 .. 1
     float shift_window() const;                                 // Schaltfenster des Gangs mal Faktor, für das HUD
@@ -385,7 +386,6 @@ private:
         float factor = 1;   // +0x3d0: Griff der gepulsten Seite
         float calm = 0;     // +0x3d4: Zeit ohne durchdrehendes Rad
     } pulse_;
-    uint32_t rng_ = 0x2d0;     // Zufallszustand wie DAT_007361f8+0x2d0, je Auto fest
     bool pre_race_ = false;    // Spielzustand 2/3 (*[0x736194] in 2..3): Halten vor dem Start
     struct StartHold {         // PhysicsMover+0x60..+0x6c, Konstruktor 0x476f59
         int64_t duration = 0;  // +0x60: Freigabe in Ticks (4000 je s)
@@ -395,7 +395,6 @@ private:
         int releases = 2;      // +0x6c
     } hold_;
     void pre_race_hold();
-    float random_range(float lo, float hi);
     // Drag
     drag::EngineHeat heat_;
     float boost_start_ = 0;                       // DriveTrain+0x64: Beginn des Schubs nach dem Schalten, 0 = keiner
