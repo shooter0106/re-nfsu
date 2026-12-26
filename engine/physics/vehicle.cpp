@@ -144,6 +144,8 @@ constexpr float kReverseFast = -30.0f;        // 0x7003a8
 constexpr float kReverseLatchSpeed = -2.0f;   // 0x7003ac
 constexpr float kResetGraceTime = 0.1f;       // 0x6b7c00 (Car::UpdateResetState 0x42a530)
 constexpr float kCrashImpulse = 30.0f;        // 0x6b72bc (SpecialCamCaller 0x465d00)
+constexpr float kDriftYDampingB = -25.0f;     // 0x6b7130 (0x479510)
+constexpr float kDriftBMix = 0.275f;          // 0x6b7134 (0x479510)
 
 float clampf(float v, float lo, float hi) {
     return v < lo ? lo : (v > hi ? hi : v);
@@ -1270,6 +1272,7 @@ void Vehicle::post_step() {
     if (boost_grip_ > 1) level_boosted();
     if (mode_ == DriveMode::Drag && wheels_on_ground_ >= 4) drag_pitch();
     if (mode_ == DriveMode::Drift) drift_yaw_damping();
+    if (yaw_damping_b_) drift_yaw_damping_b();
 }
 
 // 0x479c30 (physics/assists.h): not in drift, front wheel force along the car as in 0x587de0.
@@ -1348,6 +1351,17 @@ void Vehicle::drift_yaw_damping() {
         body_.torque = body_.torque + frame_axis_[2] * k;
     }
     const float s = dyn::kDriftSlide(std::fabs(yaw) * row[3] + (1.0f - row[3]) * std::fabs(slip));
+    w_[2].slide_scale = w_[3].slide_scale = s;
+}
+
+// DriftMode::YawDampingB 0x479510: fixed damping -25 (0x6b7130) and mix 0.275 (0x6b7134), otherwise like 0x479350.
+void Vehicle::drift_yaw_damping_b() {
+    const float slip = frame_slip_, yaw = frame_yaw_;
+    if (slip * yaw > 0) {
+        const float k = kDriftYDampingB * dyn::kDriftYaw(std::fabs(slip)) * yaw;
+        body_.torque = body_.torque + frame_axis_[2] * k;
+    }
+    const float s = dyn::kDriftSlide(std::fabs(yaw) * kDriftBMix + (1.0f - kDriftBMix) * std::fabs(slip));
     w_[2].slide_scale = w_[3].slide_scale = s;
 }
 

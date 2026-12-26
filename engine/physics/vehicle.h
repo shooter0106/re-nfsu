@@ -182,6 +182,8 @@ public:
     // ohne Wirkung. Die Startlinie (set_start_line) hält vor dem Start zusätzlich auf Leerlauf und Bremse 1.
     void set_pre_race(bool on) { pre_race_ = on; }
     bool held_at_start() const { return pre_race_ && hold_.held; }
+    // Dritte Driftart [0x78a346]/[0x7361a0]: feste Gierdämpfung -25 (0x479510); Schalter unbekannt, Vorgabe aus.
+    void set_yaw_damping_b(bool on) { yaw_damping_b_ = on; }
 
     // Start line (RealDriver 0x4607f0/0x461510), every race mode: while on, neutral and brake 1, the throttle stays
     // free; switching it off engages first gear (manual) or the automatic. In drag the heat clock also stands and the
@@ -322,6 +324,7 @@ private:
     void steering(const VehicleControls& c, float dt);
     void launch_pulse(float dt);
     void drift_yaw_damping();
+    void drift_yaw_damping_b();
     void front_drive_assist();
     void steer_assist();
     void level_boosted();
@@ -399,6 +402,7 @@ private:
         float calm = 0;     // +0x3d4: Zeit ohne durchdrehendes Rad
     } pulse_;
     bool pre_race_ = false;    // Spielzustand 2/3 (*[0x736194] in 2..3): Halten vor dem Start
+    bool yaw_damping_b_ = false;  // [0x78a346]/[0x7361a0]: dritte Driftart 0x479510
     struct StartHold {         // PhysicsMover+0x60..+0x6c, Konstruktor 0x476f59
         int64_t duration = 0;  // +0x60: Freigabe in Ticks (4000 je s)
         int64_t since = 0;     // +0x64: Uhr beim Freigeben
