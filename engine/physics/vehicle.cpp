@@ -611,10 +611,10 @@ void Vehicle::update_reset_state() {
             return;
         }
         if (reset_timer_ == 0.0f) {
-            reset_timer_ = time_;  // 0x42a565
+            reset_timer_ = double(time_);  // 0x42a565
             return;
         }
-        if (time_ - reset_timer_ < kResetGraceTime) return;
+        if (double(time_) - reset_timer_ < kResetGraceTime) return;
     } else {
         if (reset_state_ != 2) return;
         if (collision_contacts_ != 0) return;  // 0x42a53f
@@ -1624,7 +1624,7 @@ void Vehicle::steering(const VehicleControls& c, float dt) {
     f.now = time_;
     f.dt = dt;
     f.direct_steer = c.direct_steer;
-    f.collision_age = time_ - last_collision_time_;
+    f.collision_age = static_cast<float>(double(time_) - last_collision_time_);
     f.top_speed = top_speed_;
     steering_.update(f, info_.steering_ratio);
 }
@@ -1844,7 +1844,7 @@ float Vehicle::resolve_contact(Vec3 normal, float depth) {
     Vec3 n = {normal.x, normal.y, 0};
     const float len = length(n);
     if (len < 0.1f || depth <= 0) return 0;
-    last_collision_time_ = time_;  // CarCollisionBody+0x14c
+    last_collision_time_ = double(time_);  // CarCollisionBody+0x14c
     ++collision_contacts_;         // [car+0x3c]+0x1c (CollisionBodyWitness 0x467220)
     n = n * (1 / len);
     shift_horizontal(n * depth);
@@ -1909,8 +1909,8 @@ bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
             n = (amin + amax) > (bmin + bmax) ? ax : ax * -1.0f;  // von b nach a
         }
     }
-    a.last_collision_time_ = a.time_;
-    b.last_collision_time_ = b.time_;
+    a.last_collision_time_ = double(a.time_);
+    b.last_collision_time_ = double(b.time_);
     ++a.collision_contacts_;  // [car+0x3c]+0x1c
     ++b.collision_contacts_;
     // Berührpunkt: Ecken, die im anderen Quader liegen (Halbebenen der vier Kanten, Umlaufsinn egal).

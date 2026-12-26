@@ -361,7 +361,7 @@ private:
     float h_ = 0;               // laufender Teilschritt (0x6f0738)
     float handbrake_ramp_ = 1;  // this+0x7c
     Steering steering_;
-    float last_collision_time_ = -1.0e9f;  // [[car+0x3c]+0x14c], time of the last body contact
+    double last_collision_time_ = -1.0e9;  // [[car+0x3c]+0x14c], time of the last body contact
     int gear_request_ = -1;                           // RealDriver+0x1d4: -1 Automatik, 0 R, 2.. Gang
     bool reverse_latch_ = false;                      // RealDriver+0x2b0
     float throttle_ = 0, brake_ = 0, handbrake_ = 0;  // RealDriver+0x1dc, +0x1e4, +0x1e0
@@ -384,7 +384,7 @@ private:
     bool aero_active_ = true;                 // PhysicsMover+0x50+0x30, off in reset state car+0x38 == 1
     int reset_state_ = 0;                     // car+0x38: 0 normal, 1 impact, 2 contact (0x42a530)
     int collision_contacts_ = 0;              // [car+0x3c]+0x1c: active collision contacts in this frame
-    float reset_timer_ = 0;                   // car+0x4cc: timestamp for the 0.1 s after an impact
+    double reset_timer_ = 0;                  // car+0x4cc: timestamp for the 0.1 s after an impact
     float boost_power_ = 1, boost_grip_ = 1;  // Über-Auto
     DriveMode mode_ = DriveMode::Street;
     int difficulty_ = 1;       // [0x78a3fc]
