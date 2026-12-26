@@ -1,4 +1,4 @@
-// Belagtabelle (physics/surface_table, Speed.exe 0x6ef2f0) und ihre Wirkung in der Fahrphysik.
+// Belagtabelle (physics/surface_table, Speed.exe 0x6ef2d0) und ihre Wirkung in der Fahrphysik.
 #include <cmath>
 #include <string>
 

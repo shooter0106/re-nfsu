@@ -11,7 +11,7 @@ struct SurfaceGrip {
 
 constexpr int kSurfaceCount = 29;
 
-// Zeile der Belagtabelle 0x6ef2f0 (Speed.exe 1.4). Außerhalb von 0..28 wie Asphalt.
+// Zeile der Belagtabelle 0x6ef2d0 (Speed.exe 1.4). Außerhalb von 0..28 wie Asphalt.
 const SurfaceGrip& surface_grip(int surface);
 
 }  // namespace nfsu

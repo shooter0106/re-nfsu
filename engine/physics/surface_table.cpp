@@ -3,7 +3,7 @@
 namespace nfsu {
 namespace {
 
-// Speed.exe 1.4, 0x6ef2f0: 29 Zeilen zu 0x94 Byte, davon nur die drei Spalten, die die Radphysik liest.
+// Speed.exe 1.4, 0x6ef2d0: 29 Zeilen zu 0x94 Byte, nur die drei Spalten, die die Radphysik liest.
 constexpr SurfaceGrip kSurfaces[kSurfaceCount] = {
     {1, 1, 1},               // 0
     {1, 1, 1},               // 1

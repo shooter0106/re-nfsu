@@ -110,7 +110,7 @@ inline constexpr UniformTable kCounterSteerStreet{5, 0, 1, kCounterSteerStreetDa
 // Drift-Gierdämpfung 0x479350: Anteil über |Schräglauf| in rad (Paartabelle, in der eigenen Exe 0x779aa4 mit
 // Punkten ab 0x779b60, gebaut zur Laufzeit), ab 90 Grad 0.
 inline constexpr float kDriftYawPts[5][2] = {
-    {0, 0}, {0.785398f, 0.7f}, {1.308997f, 0.9f}, {1.553343f, 1}, {1.570796f, 0}};
+    {0, 0}, {0.785398185f, 0.7f}, {1.30899692f, 0.9f}, {1.55334306f, 1}, {1.57079637f, 0}};
 inline constexpr PairTable kDriftYaw{5, kDriftYawPts};
 // Gleitfaktor der Hinterräder (wheel+0x180) über 0.55 |Gierrate| + 0.45 |Schräglauf|, Tabelle 0x705e1c -> 0x6ffe6c.
 inline constexpr float kDriftSlideData[10] = {1.1f, 0.93f, 0.86f, 0.82f, 0.8f, 0.792f, 0.78f, 0.77f, 0.765f, 0.76f};
