@@ -288,6 +288,24 @@ NFSU_TEST_DATA(dynamics_launch_pulse) {
     check(rx7_max >= 3 && rx7_max <= 6 && rx7_after == 0,
           fmt("RX7: %d Takte beim Anfahren, nach 3 s %d", rx7_max, rx7_after));
     check(skyline_max == 0, fmt("SKYLINE: kein Startimpuls (%d)", skyline_max));
+
+    // Rücksetz-Schonzeit 0x4280a0: nach einem Reset startet der Impuls nicht, danach wieder.
+    Vehicle reset_grace(find_car_info(cars(game_dir), "RX7"), ground);
+    reset_grace.set_reset_grace(1.0f);
+    int grace_max = 0;
+    for (int i = 0; i < 90; ++i) {
+        reset_grace.step(c, kDt);
+        grace_max = std::max(grace_max, reset_grace.launch_pulses());
+    }
+    check(grace_max == 0 && !reset_grace.reset_grace_active(), fmt("reset grace: %d Takte, danach aktiv", grace_max));
+    Vehicle after_grace(find_car_info(cars(game_dir), "RX7"), ground);
+    after_grace.set_reset_grace(0.1f);
+    int after_max = 0;
+    for (int i = 0; i < 90; ++i) {
+        after_grace.step(c, kDt);
+        after_max = std::max(after_max, after_grace.launch_pulses());
+    }
+    check(after_max >= 3, fmt("after reset grace: %d Takte", after_max));
 }
 
 NFSU_TEST_DATA(dynamics_reverse_and_wheels) {
@@ -497,12 +515,15 @@ NFSU_TEST_DATA(dynamics_reset_state) {
     for (int i = 0; i < 30; ++i) v.step(idle, kDt);
     check(v.reset_state() == 0 && v.wheels_on_ground() == 4,
           fmt("Ruhe: Zustand %d, Raeder %d", v.reset_state(), v.wheels_on_ground()));
-    // Kontakt: resolve_contact zaehlt [car+0x3c]+0x1c, das naechste Bild geht 0 -> 2, ohne Kontakt zurueck auf 0.
+    // Kontakt: resolve_contact zaehlt [car+0x3c]+0x1c, das naechste Bild geht 0 -> 2, ohne neuen Kontakt erst
+    // nach 0.3 s (0x7000d8) zurueck auf 0.
     v.resolve_contact({-1, 0, 0}, 0.05f);
     v.step(idle, kDt);
     check(v.reset_state() == 2, fmt("Kontakt: Zustand 2 (%d)", v.reset_state()));
-    v.step(idle, kDt);
-    check(v.reset_state() == 0, fmt("nach Kontakt: Zustand 0 (%d)", v.reset_state()));
+    for (int i = 0; i < 16; ++i) v.step(idle, kDt);
+    check(v.reset_state() == 2, fmt("nach 0.28 s Kontakt: Zustand 2 (%d)", v.reset_state()));
+    for (int i = 0; i < 2; ++i) v.step(idle, kDt);
+    check(v.reset_state() == 0, fmt("nach 0.32 s ohne Kontakt: Zustand 0 (%d)", v.reset_state()));
     // Aufprall: Auto-Auto-Stoß >= 30 setzt Zustand 1 (SpecialCamCaller 0x465d00), Wandstoß nicht (Typ 3).
     Vehicle w(rx7, ground), o(rx7, ground);
     w.set_mode(DriveMode::Street, 1);
@@ -521,8 +542,10 @@ NFSU_TEST_DATA(dynamics_reset_state) {
     const float wall_j = wall.resolve_contact({-1, 0, 0}, 0.05f);
     check(wall_j >= 30.0f && wall.reset_state() == 0,
           fmt("Wandstoß %.1f setzt keinen Aufprallzustand (%d)", wall_j, wall.reset_state()));
-    for (int i = 0; i < 12; ++i) w.step(idle, kDt);
-    check(w.reset_state() == 0, fmt("nach 0.2 s: Zustand 0 (%d)", w.reset_state()));
+    for (int i = 0; i < 22; ++i) w.step(idle, kDt);
+    check(w.reset_state() == 1, fmt("nach 0.37 s: Zustand 1 (%d)", w.reset_state()));
+    for (int i = 0; i < 4; ++i) w.step(idle, kDt);
+    check(w.reset_state() == 0, fmt("nach 0.43 s: Zustand 0 (%d)", w.reset_state()));
 }
 
 NFSU_TEST_DATA(dynamics_wall_friction_vertical) {

@@ -17,6 +17,7 @@ namespace {
 
 constexpr float kNoSpeedLimit = 1e9f;  // as the strategy of the racers in the original (0x6cc98c)
 constexpr float kMaxLane = 8.0f;       // m, größte Spur der KI quer zur Route (eigener Wert)
+constexpr float kResetHoldSeconds = 2.0f;  // 0x6b7b5c: reset grace of Car::IsResetGraceActive 0x4280a0
 
 // The driver of an over-car, own choice: the line and the speeds of the fastest performance class and the skill that
 // looks for its speed closest to the car.
@@ -597,6 +598,7 @@ void RaceSimulation::handle_events() {
                     ? kMostResetSpeed
                     : reset_speed(state_of(size_t(e.racer)), race_->racer(size_t(e.racer)).sample.tangent);
             r.vehicle->reset(e.pose.position, e.pose.heading, speed);
+            r.vehicle->set_reset_grace(kResetHoldSeconds);
             if (e.racer == 0) style_->car_reset();
             // Eigene Regeln mit Verkehr: kein Verkehrsauto an der Stelle, auf die zurückgesetzt wird, und mitzählen,
             // wie oft es hintereinander dieselbe Stelle ist.

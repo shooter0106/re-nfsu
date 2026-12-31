@@ -440,13 +440,17 @@ float resolve_track_contacts(const TrackCollision& collision, Vehicle& v, std::v
     for (int pass = 0; pass < 2; ++pass) {
         collision.sphere_contacts(v.center_of_mass(), v.hull_radius(), polygon_kind::Wall, scratch);
         Vehicle::WallContact deepest, hit;
+        uint32_t deepest_polygon = 0;
         for (const SphereContact& c : scratch) {
             const CollisionPolygon& p = collision.data().polygons()[c.polygon];
-            if (v.wall_contact(p.v, p.vertex_count, p.normal, hit) && hit.depth > deepest.depth) deepest = hit;
+            if (v.wall_contact(p.v, p.vertex_count, p.normal, hit) && hit.depth > deepest.depth) {
+                deepest = hit;
+                deepest_polygon = c.polygon;
+            }
         }
         if (deepest.depth <= 0) break;
-        impact =
-            (std::max)(impact, v.resolve_contact(deepest.normal, deepest.depth, &deepest.point, {deepest.upright, 0}));
+        const Vehicle::FixedBody body{deepest.upright, 0, false, {}, deepest_polygon + 1};
+        impact = (std::max)(impact, v.resolve_contact(deepest.normal, deepest.depth, &deepest.point, body));
         ++contacts;
     }
     return impact;

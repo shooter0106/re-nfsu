@@ -148,7 +148,7 @@ void Vehicle::take_road_contact(BodyPath& path, const RoadTouch& touch, uint32_t
     rigid::make_square(body_.axis);
     body_.momentum = at.velocity * body_.mass;
     refit_parts();
-    ++collision_contacts_;
+    note_contact();
 
     const Vec3 r = touch.point - body_.pos, closing = body_.vel + cross(body_.omega, r);
     const float approach = dot(closing, touch.normal);

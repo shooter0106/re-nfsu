@@ -95,7 +95,7 @@ bool Vehicle::collide(PropBody& prop, float dt, PropContact* contact_out) {
         hit = first = length(taken);
     }
     last_collision_time_ = double(time_);  // both bodies count a contact (0x467220)
-    ++collision_contacts_;
+    note_contact();
 
     Vec3 impulse = contact_at(arm).with(prop.impulse_term(touch.r_b, touch.n), prop.inv_mass());
     if (dot(impulse, impulse) > 0) {

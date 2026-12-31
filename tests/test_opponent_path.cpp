@@ -288,6 +288,27 @@ NFSU_TEST_DATA(opponent_wall_hit) {
     check(!once && first + second > 10 && twice.just_hit_wall(),
           std::to_string(first) + " and " + std::to_string(second) + " add up");
 
+    // One record per wall polygon (0x779be0): below 10 on each of two walls does not add up, on the same wall it does.
+    Vehicle polygons(rx7, ground);
+    polygons.glide({0, 0, 0}, 0, 4.0f, kInGear);
+    polygons.step({}, 1.0f / 60.0f);
+    Vehicle::FixedBody first_wall = Vehicle::upright_wall();
+    first_wall.contact_id = 1;
+    Vehicle::FixedBody second_wall = Vehicle::upright_wall();
+    second_wall.contact_id = 2;
+    const float on_first = polygons.resolve_contact({-1, 0, 0}, 0.01f, nullptr, first_wall);
+    VehicleMotion reset_velocity = polygons.motion();
+    reset_velocity.velocity = {4.0f, 0, 0};
+    polygons.set_motion(reset_velocity);
+    const float on_second = polygons.resolve_contact({-1, 0, 0}, 0.01f, nullptr, second_wall);
+    check(on_first < 10 && on_second < 10 && on_first + on_second > 10 && !polygons.just_hit_wall(),
+          std::to_string(on_first) + " and " + std::to_string(on_second) + " on two polygons do not add up");
+    VehicleMotion third = polygons.motion();
+    third.velocity = {4.0f, 0, 0};
+    polygons.set_motion(third);
+    const float same_polygon = polygons.resolve_contact({-1, 0, 0}, 0.01f, nullptr, second_wall);
+    check(same_polygon > 0 && polygons.just_hit_wall(), "the same polygon adds up");
+
     Vehicle simple(rx7, ground);
     hit(simple, 20.0f);
     simple.set_mover(Mover::Mellow);

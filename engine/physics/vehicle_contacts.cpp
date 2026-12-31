@@ -42,6 +42,37 @@ ContactMaterial wall_material(Vec3 r, Vec3 forward) {
 
 }  // namespace
 
+void WallContacts::add(uint32_t id, float impulse, int64_t now) {
+    Entry* slot = nullptr;
+    for (Entry& e : entries_)
+        if (e.used && e.id == id) slot = &e;
+    if (!slot) {
+        for (Entry& e : entries_)
+            if (!e.used) slot = &e;
+    }
+    if (!slot) {
+        for (Entry& e : entries_)
+            if (e.hit.expired(now)) slot = &e;
+    }
+    if (!slot) {
+        slot = &entries_[0];
+        for (Entry& e : entries_)
+            if (e.hit.last_time() < slot->hit.last_time()) slot = &e;
+    }
+    if (!slot->used || slot->id != id) {
+        slot->id = id;
+        slot->used = true;
+        slot->hit = WallHit{};
+    }
+    slot->hit.add(impulse, now);
+}
+
+bool WallContacts::hard(int64_t now) const {
+    for (const Entry& e : entries_)
+        if (e.used && e.hit.hard(now)) return true;
+    return false;
+}
+
 float Vehicle::collision_inv_mass() const {
     return std::min(body_.inv_mass, 1.0f / kMinMass);
 }
@@ -181,7 +212,7 @@ float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point, Fixe
     const float len = length(n);
     if (len < 0.1f || depth <= 0) return 0;
     last_collision_time_ = double(time_);  // CarCollisionBody+0x14c
-    ++collision_contacts_;                 // [car+0x3c]+0x1c (CollisionBodyWitness 0x467220)
+    note_contact();                        // [car+0x3c]+0x1c (CollisionBodyWitness 0x467220)
     n = n * (1 / len);
     shift_horizontal(n * depth);
     Vec3 r;
@@ -214,7 +245,7 @@ float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point, Fixe
         contact.prop_surface = other.prop_surface;
         contact.with_car = other.train;
         contacts_.add(contact);
-        if (other.upright_wall) wall_hit_.add(j, ticks());
+        if (other.upright_wall) wall_hit_.add(other.contact_id, j, ticks());
         // 0x4663d0: a train crashes a car from the same impulse on as another car, in every kind of race.
         if (other.train && j >= kCrashImpulse && reset_state_ == 0) {
             reset_state_ = 1;
@@ -263,8 +294,8 @@ bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
 
     a.last_collision_time_ = double(a.time_);
     b.last_collision_time_ = double(b.time_);
-    ++a.collision_contacts_;  // [car+0x3c]+0x1c
-    ++b.collision_contacts_;
+    a.note_contact();  // [car+0x3c]+0x1c
+    b.note_contact();
     Vec3 point;
     a.to_world(contact_point(*a.hull_, other, push.dir), point);
     point = point + a.body_.pos;

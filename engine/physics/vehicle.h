@@ -101,6 +101,7 @@ public:
         uint32_t prop_surface = 0;  // of a street prop
         bool train = false;         // counts as a vehicle, but nothing stops it
         Vec3 velocity = {};         // of the train
+        uint32_t contact_id = 0;    // wall polygon + 1; 0 when the caller has no polygon
     };
     static constexpr FixedBody upright_wall() { return {true, 0}; }
     // Bounce and friction of the car against a FixedBody, `material` holds the larger values of both.
@@ -198,6 +199,9 @@ public:
     // The human's car: only its driver (RealDriver, 0x460930 is called from 0x4616a0 alone) narrows the steering after
     // a body contact. AI and traffic steer without that.
     void set_human_driver(bool on) { human_driver_ = on; }
+    // Car::IsResetGraceActive 0x4280a0: after a reset (car+0x884 stamp, car+0x888 seconds) a car gets no launch pulse.
+    void set_reset_grace(float seconds);
+    [[nodiscard]] bool reset_grace_active() const { return reset_grace_until_ > 0 && double(time_) < reset_grace_until_; }
     // Option "Stability Control" (car+0x400, CarState+0x3c0: 0 on, 1 off). On is how the car drives by default; off
     // takes the help away, see docs/module-dynamics.md.
     void set_stability_control(bool on) { stability_control_ = on; }
@@ -436,7 +440,13 @@ private:
     Steering steering_;
     static constexpr double kNeverHit = -1.0e9;
     double last_collision_time_ = kNeverHit;  // [[car+0x3c]+0x14c], time of the last body contact
-    WallHit wall_hit_;
+    double last_contact_time_ = kNeverHit;    // last active collision body contact, kept for 0.3 s (0x7000d8)
+    double reset_grace_until_ = 0;            // car+0x884/+0x888: no launch pulse until this time
+    WallContacts wall_hit_;
+    void note_contact() {
+        ++collision_contacts_;
+        last_contact_time_ = double(time_);
+    }
     BodyPose step_start_;  // of the last step
     float step_dt_ = 0;
     float road_impulse_ = 0;

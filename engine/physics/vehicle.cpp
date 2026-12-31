@@ -133,6 +133,7 @@ constexpr float kForwardSpeed = 0.5f;         // 0x7003a4
 constexpr float kReverseFast = -30.0f;        // 0x7003a8
 constexpr float kReverseLatchSpeed = -2.0f;   // 0x7003ac
 constexpr float kResetGraceTime = 0.1f;       // 0x6b7c00 (Car::UpdateResetState 0x42a530)
+constexpr double kContactHoldTime = 0.3;      // 0x7000d8: a collision contact stays active 0.3 s
 
 float clampf(float v, float lo, float hi) {
     return v < lo ? lo : (v > hi ? hi : v);
@@ -467,6 +468,8 @@ void Vehicle::reset(Vec3 position, float heading, float speed) {
     collision_contacts_ = 0;
     reset_timer_ = 0;
     last_collision_time_ = kNeverHit;
+    last_contact_time_ = kNeverHit;
+    reset_grace_until_ = 0;
     wall_hit_ = {};
     boost_start_ = 0;  // die Motorhitze bleibt über ein Zurücksetzen erhalten (im Spiel offen)
     heat_.clock = time_;
@@ -620,15 +623,22 @@ void Vehicle::drive_frame(float dt) {
     }
 }
 
+void Vehicle::set_reset_grace(float seconds) {
+    reset_grace_until_ = double(time_) + double(seconds);
+}
+
 // Car::UpdateResetState 0x42a530: car+0x38 0 normal, 1 impact, 2 contact. [car+0x3c]+0x1c counts active collision
-// contacts (CollisionBodyWitness 0x467220/0x4672a0); car+0x4cc is the timestamp in seconds.
+// contacts (CollisionBodyWitness 0x467220/0x4672a0); a contact stays active for 0.3 s without a new one (0x7000d8).
+// car+0x4cc is the timestamp in seconds.
 void Vehicle::update_reset_state() {
+    const bool contact =
+        collision_contacts_ > 0 || double(time_) - last_contact_time_ < kContactHoldTime;  // 0x7000d8
     if (reset_state_ == 0) {
-        if (collision_contacts_ > 0) reset_state_ = 2;  // 0x42a5a6
+        if (contact) reset_state_ = 2;  // 0x42a5a6
         return;
     }
     if (reset_state_ == 1) {
-        if (collision_contacts_ != 0 || wheels_on_ground_ != 4) {
+        if (contact || wheels_on_ground_ != 4) {
             reset_timer_ = 0.0;  // 0x42a59f
             return;
         }
@@ -639,7 +649,7 @@ void Vehicle::update_reset_state() {
         if (double(time_) - reset_timer_ < kResetGraceTime) return;
     } else {
         if (reset_state_ != 2) return;
-        if (collision_contacts_ != 0) return;  // 0x42a53f
+        if (contact) return;  // 0x42a53f
         if (wheels_on_ground_ != 4) return;
     }
     reset_state_ = 0;
@@ -730,7 +740,7 @@ void Vehicle::frame_setup(float dt) {
 // 1. DriveTrain+0x68 > 0: alle Räder Griff mal 1 + min(Wert / Spalte, 1). Wer +0x68 schreibt, ist offen
 //    (Caliko06 physics.md "U"); hier bleibt es 0.
 // 2. Startimpuls (CarState+0x3c8..+0x3d4) für Rennautos (Car+0x24 1..3) mit v vorwärts > 0 und ohne
-//    Rücksetz-Schonzeit 0x4280a0 (hier nicht nachgebaut, das Zurücksetzen startet stehend):
+//    Rücksetz-Schonzeit 0x4280a0 (Vehicle::reset_grace_active):
 //    Ruhe: im Rennen (Zustand 4, hier immer) unter 15 mph je Rad m = min(Schlupf, Last / 3 * Schlupf), das größte
 //    m (erstes bei Gleichstand) über 0.5 startet: Faktor = Tabelle 0x705e44(m) / Spalte, Zahl der Takte
 //    = ftol((1.5 - Tabelle) * 6 + (Rad & 1)), Takt 0.5 s.
@@ -744,7 +754,7 @@ void Vehicle::launch_pulse(float dt) {
         const float boost = std::min(drivetrain_.launch * (1.0f / column), 1.0f) + 1.0f;
         for (Wheel& w : w_) w.grip_scale *= boost;
     }
-    if (!(forward_speed_ > 0)) return;
+    if (!(forward_speed_ > 0) || reset_grace_active()) return;
 
     LaunchPulse& p = pulse_;
     if (p.count == 0) {

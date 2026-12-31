@@ -40,7 +40,7 @@ struct BodyHit {
 };
 
 // The contact of a car with a wall as the original keeps it, in ticks of 1/4000 s: the impulses add up (0x465830) until
-// none came for 0.3 s (0x420aa5). Own simplification: one for all walls, the original has one for each polygon.
+// none came for 0.3 s (0x420aa5). One record per wall polygon (list 0x779be0), kept in a small fixed table.
 class WallHit {
 public:
     void add(float impulse, int64_t now) {
@@ -50,6 +50,8 @@ public:
     }
     // 0x45f264 to 0x45f295: the last impulse is new, and all of them together are a hard hit.
     [[nodiscard]] bool hard(int64_t now) const { return sum_ > kHard && now - last_ < kNew; }
+    [[nodiscard]] bool expired(int64_t now) const { return last_ == 0 || now - last_ >= kGap; }
+    [[nodiscard]] int64_t last_time() const { return last_; }
 
 private:
     static constexpr int64_t kGap = 1200;  // 0.3 s (0x7000d8)
@@ -58,6 +60,22 @@ private:
 
     float sum_ = 0;
     int64_t last_ = 0;
+};
+
+// Wall impulses for one car, one WallHit per polygon reached (id 0: a wall from tests and callers without polygon).
+class WallContacts {
+public:
+    void add(uint32_t id, float impulse, int64_t now);
+    [[nodiscard]] bool hard(int64_t now) const;
+
+private:
+    struct Entry {
+        uint32_t id = 0;
+        bool used = false;
+        WallHit hit;
+    };
+    static constexpr size_t kEntries = 8;  // the GJK pair list of a car holds at most 48 bodies; 8 walls are plenty
+    std::array<Entry, kEntries> entries_{};
 };
 
 // Which ends of a car something touched.
