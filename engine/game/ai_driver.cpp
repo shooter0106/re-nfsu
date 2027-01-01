@@ -418,7 +418,7 @@ float AiDriver::act(const VehicleState& car, const RouteSample& here, float spee
     const std::vector<PathNode> nodes = path_->nodes(car.position);
     const bool backed_out = unstucks();
     const OpponentActions::Order order =
-        actions_->update({race_clock_, dt, own_body(car, *path_, speed), others, nodes});
+        actions_->update({race_clock_, dt, own_body(car, *path_, speed), others, nodes, path_->bend_ahead()});
     if (backed_out && !unstucks()) {  // 0x452190
         if (steering_) steering_->release();
         if (pace_) pace_->pedals().release();

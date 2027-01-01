@@ -256,7 +256,6 @@ All of them hand the path builder (0x45c370) an offset from the racing line. The
 - Crossing traffic is rare in our street races: with the highest traffic, in 4 of 288 races an opponent had to react to it.
 - Own simplification: there is one timer for each end of the car instead of one for each body that touches it (`game/touch_timer.h`). A touch goes on when another body takes over.
 - An opponent without a road under its path and the player's car with `-autodrive` keep the own rule for backing out in `AiDriver::back_out`.
-- Not implemented: the bend ahead that picks the side when both cars are on the line and more than 50 m apart (0x5a6860).
 
 Measured on macOS as above, 32 races each, only the three opponents count:
 

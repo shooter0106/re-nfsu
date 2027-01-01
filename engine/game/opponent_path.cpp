@@ -293,6 +293,14 @@ Vec3 OpponentPath::road_direction() const {
     return passed_->place.at().travel(side_);
 }
 
+float OpponentPath::bend_ahead() const {
+    if (steps_.size() < 3) return 0.0f;
+    const Vec3 a = steps_[steps_.size() / 2].place.at().position - steps_.front().place.at().position;
+    const Vec3 b = steps_.back().place.at().position - steps_[steps_.size() / 2].place.at().position;
+    const float lengths = flat_length(a) * flat_length(b);
+    return lengths > 0 ? (a.x * b.y - a.y * b.x) / lengths : 0.0f;
+}
+
 float OpponentPath::lateral_at(float route_distance) const {
     if (steps_.empty()) return passed_ ? passed_->route.lateral : 0.0f;
     const Step* before = passed_ ? &*passed_ : &steps_.front();

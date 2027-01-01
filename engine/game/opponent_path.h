@@ -88,6 +88,8 @@ public:
     [[nodiscard]] Vec3 line_ahead() const;
     // Direction of the road beside the car.
     [[nodiscard]] Vec3 road_direction() const;
+    // Sine of the bend from the first half of the path to the second, positive left (0x5a6860).
+    [[nodiscard]] float bend_ahead() const;
     // Lateral position on the route (RouteSample::lateral) where the path passes this distance.
     [[nodiscard]] float lateral_at(float route_distance) const;
 

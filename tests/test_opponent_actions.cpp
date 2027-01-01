@@ -166,6 +166,31 @@ NFSU_TEST(opponent_pass_starts) {
     check(s.after_step() == OpponentAction::Drive, "3 s x (-2 + 1.5 x 8) m/s reach 30 m, not 31");
 }
 
+NFSU_TEST(opponent_pass_side_bend_ahead) {
+    // 0x45c0d0 with 0x5a6860: both cars on the line and more than 50 m apart, the bend ahead picks the outside.
+    OpponentBody own;
+    own.lateral = 0;
+    own.half_width = 1;
+    own.half_length = 2.2f;
+    Neighbour n;
+    n.gap = 80;
+    n.half_width = 1;
+    n.half_length = 2.2f;
+    n.place.left = -8;
+    n.place.right = 8;
+    const Sides left = natural_sides(own, n, -0.2f);
+    const Sides right = natural_sides(own, n, 0.2f);
+    check(left.left_natural && !left.right_natural, "right bend: pass on the left");
+    check(right.right_natural && !right.left_natural, "left bend: pass on the right");
+    n.gap = 40;
+    const Sides close = natural_sides(own, n, 0.2f);
+    check(close.left_natural && close.right_natural, "closer than 50 m: both sides stay natural");
+    n.gap = 80;
+    own.lateral = 1.5f;
+    const Sides off_line = natural_sides(own, n, 0.2f);
+    check(off_line.left_natural && off_line.right_natural, "not on the line: the bend does not pick a side");
+}
+
 NFSU_TEST(opponent_pass_side_and_offset) {
     // Below 20 m/s it looks for a side at once, above it stays on the line as long as that is free.
     const auto slow = [](float lateral) {

@@ -186,7 +186,7 @@ const Neighbour* OpponentActions::find_block(const ActionInput& in) const {
 // 0x45bae0: the way of now, the line when one of the two is fast, the side the target leaves open, the other one.
 std::optional<PlannedWay> OpponentActions::plan(const ActionInput& in, const Neighbour& passed) const {
     const bool fast = passed.speed > kFast || in.own.speed > kFast;
-    const LaneSide open = natural_sides(in.own, passed).left_natural ? LaneSide::Left : LaneSide::Right;
+    const LaneSide open = natural_sides(in.own, passed, in.bend).left_natural ? LaneSide::Left : LaneSide::Right;
     std::vector<Lane> lanes;
     if (lane_.side != LaneSide::Line && lane_.car == passed.id) lanes.push_back(lane_);
     if (fast) lanes.push_back({});

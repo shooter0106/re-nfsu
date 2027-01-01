@@ -24,6 +24,9 @@ constexpr float kLeastSegment = 0.4f;    // s between two points of the check fo
 constexpr float kFirstSwerve = 0.5f;     // s for the turn into the way (0x6b752c)
 constexpr float kNaturalBonus = 1.2f;    // 0x6b74bc
 constexpr float kSameScore = 0.1f;       // 0x6cc7b8
+constexpr float kBendCurve = 0.12f;      // 0x6ccc9c: sine of the change of direction
+constexpr float kBendGap = 50.0f;        // 0x6b74d0: m apart for the bend ahead to pick the side
+constexpr float kOnLineBend = 1.0f;      // 0x6b74c4: m beside the racing line
 constexpr int kSameStep = 1;             // contacts this close count as at the same time (0.1 s, 0x6cc7b8)
 constexpr float kWider = 4.0f;           // m further out round an oncoming car (0x6b74f8)
 constexpr float kReachSeconds = 3.0f;    // cars so far ahead count (0x462390, 0x7006f0)
@@ -258,7 +261,7 @@ std::optional<size_t> PlannedWay::claimed() const {
 LaneKind kind_of(const ActionInput& in, const Lane& lane) {
     const Neighbour* n = lane.side == LaneSide::Line ? nullptr : find_neighbour(in, lane.car);
     if (!n) return LaneKind::Plain;
-    const Sides open = natural_sides(in.own, *n);
+    const Sides open = natural_sides(in.own, *n, in.bend);
     return (lane.side == LaneSide::Left ? open.left_natural : open.right_natural) ? LaneKind::Natural : LaneKind::Plain;
 }
 
@@ -290,7 +293,7 @@ PlannedWay plan_round(const ActionInput& in, const Lane& now) {
         return a->gap != b->gap ? a->gap > b->gap : a->id < b->id;
     });
     for (const Neighbour* n : cars) {
-        const Sides open = natural_sides(in.own, *n);
+        const Sides open = natural_sides(in.own, *n, in.bend);
         bool clear = false;
         for (const Lane& side : {Lane{LaneSide::Left, n->id}, Lane{LaneSide::Right, n->id}})
             if (!same_lane(side, now)) clear |= search.consider(side, kind_of(in, side));
@@ -305,13 +308,17 @@ PlannedWay plan_round(const ActionInput& in, const Lane& now) {
     return try_lane(in, {}, LaneKind::Plain);
 }
 
-// 0x45c0d0, without the curve ahead that decides when both cars are on the line and more than 50 m apart.
-Sides natural_sides(const OpponentBody& own, const Neighbour& n) {
+// 0x45c0d0. With both cars on the line and more than 50 m apart, the bend ahead of the own path (0x5a6860) picks
+// the outside: left bend (positive) -> right, right bend -> left.
+Sides natural_sides(const OpponentBody& own, const Neighbour& n, float bend) {
     const bool room_ahead = n.gap > bumpers(own, n) + kRoomAhead;
     const float need = beside(own, n) + kRoomBeside;
     const bool left_fits = n.place.left <= n.place.lateral - need, right_fits = n.place.lateral + need <= n.place.right;
     Sides s;
-    if (std::fabs(own.lateral - n.place.lateral) < kSameLane && room_ahead)
+    if (std::fabs(own.lateral) <= kOnLineBend && std::fabs(n.place.lateral) <= kOnLineBend &&
+        n.gap > kBendGap && std::fabs(bend) >= kBendCurve)
+        s = bend > 0 ? Sides{false, true} : Sides{true, false};
+    else if (std::fabs(own.lateral - n.place.lateral) < kSameLane && room_ahead)
         s = {true, true};
     else if (own.lateral <= n.place.lateral)
         s = {true, false};

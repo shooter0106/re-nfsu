@@ -61,6 +61,7 @@ struct ActionInput {
     OpponentBody own;
     const std::vector<Neighbour>& others;
     const std::vector<PathNode>& nodes;
+    float bend = 0;  // sine of the bend ahead, positive left (0x5a6860)
 };
 
 // Where a driver wants to be: on its line or on one side of a car. It outlasts the action that chose it (driver
@@ -79,7 +80,7 @@ struct Sides {
     bool left_natural = false;
     bool right_natural = false;
 };
-[[nodiscard]] Sides natural_sides(const OpponentBody& own, const Neighbour& n);
+[[nodiscard]] Sides natural_sides(const OpponentBody& own, const Neighbour& n, float bend = 0);
 // 0x45b9f0: at low speed a side needs room for both cars.
 [[nodiscard]] bool side_fits(const OpponentBody& own, const Neighbour& n, LaneSide side);
 

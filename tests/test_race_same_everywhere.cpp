@@ -86,9 +86,9 @@ struct Expected {
 
 void compare(const std::string& game_dir) {
     for (const Expected& e : {Expected{1102, false, 0, StreetPropsMode::Off, 0xdc128991u, 2, 200},
-                              Expected{1102, true, 0, StreetPropsMode::Off, 0x852331d3u, 0, 200},
-                              Expected{1102, false, 1, StreetPropsMode::Off, 0x10b13260u, 3, 251},
-                              Expected{1001, false, 1, StreetPropsMode::Off, 0xa868affeu, 0, 523},
+                              Expected{1102, true, 0, StreetPropsMode::Off, 0x3e2b7985u, 0, 200},
+                              Expected{1102, false, 1, StreetPropsMode::Off, 0x98132094u, 3, 251},
+                              Expected{1001, false, 1, StreetPropsMode::Off, 0x9da4d932u, 0, 523},
                               Expected{1102, false, 0, StreetPropsMode::Original, 0x2baa745fu, 2, 200},
                               Expected{1102, true, 0, StreetPropsMode::Original, 0xd91c0d90u, 0, 200},
                               Expected{1102, false, 1, StreetPropsMode::Original, 0xfaa2fcbfu, 2, 200},
