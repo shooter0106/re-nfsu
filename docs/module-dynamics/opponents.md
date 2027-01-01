@@ -104,7 +104,6 @@ Read in the machine code of `Speed.exe` 1.4 (NFS-6979), implemented in `game/roa
 - Where the road network gives no way on, the opponent uses the line of `AiDriver` again. A car that is reset is still put on that line.
 - Own rule: evading traffic shifts the point ahead sideways. Passing, blocking and drafting shift the path, see the next section. The rule that takes the foot off the throttle at full lock does not apply on the road network.
 - Own simplification: one sum of impulses for all walls of a car, the original has one for each polygon.
-- Not implemented: with both front wheels in the air the original turns the wheels the way the car moves, at most 5 degrees (0x45f2b4).
 - A byte in the link (+0xf, read at 0x4628b2) closes a branch. It is 0 in every link of the 16 race tracks and of the 14 drift and drag tracks, so our reader leaves it out (NFS-7020).
 
 Measured before and after as above, on macOS. Only the three opponents count, so the numbers do not compare with the table above, which was measured in another way:

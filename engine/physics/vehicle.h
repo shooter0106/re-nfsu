@@ -192,8 +192,12 @@ public:
     }
     // PhysicsMover 0x479160 mit car+0x404: Faktor auf das Motormoment (Engine+0xa0) und auf Gleit- und Haftgrenze
     // aller Räder (wheel+0x17c); Luftwiderstand body+0x1e8 wirkt bei Serienautos nicht (phys+0x290 = 0).
-    void set_power_scale(float s) { power_scale_ = s; }
+    void set_power_scale(float s);
     float power_scale() const { return power_scale_; }
+    // car+0x86c: bit mask of damaged wheels (0 in every normal race).
+    void set_wheel_flags(uint8_t mask) { wheel_flags_ = mask; }
+    // car+0x484: power scale override applied at the end of a frame when no wheel flag is set.
+    void set_power_scale_override(float s) { power_scale_override_ = s; }
     // car+0x47c: share of the drag that a car in front takes away (physics/slipstream.h), stays until the next call.
     void set_slipstream(float share) { slipstream_ = share; }
     // The human's car: only its driver (RealDriver, 0x460930 is called from 0x4616a0 alone) narrows the steering after
@@ -250,6 +254,7 @@ public:
     // Sum of all bump stop impulses since the start (bottom_out, t*m/s). The original sums them per frame in
     // car+0x330 (0x476240) for the landing effects; a reader takes the difference.
     float bottom_out_total() const { return bottom_out_total_; }
+    [[nodiscard]] int rest_state() const { return rest_state_; }  // PhysicsMover+0x74: 0 none, 1 damped, 2 stopped
     const CarInfo& info() const { return info_; }
 
     // Weltmatrix des Modells (Zeilenvektoren wie D3D): Zeilen vorn, links, oben, Modellursprung.
@@ -273,7 +278,10 @@ private:
         float inv_inertia[3][3] = {};         // +0x150
         float inv_inertia_ground[3][3] = {};  // +0x190
         bool use_ground_inertia = true;       // +0x138
+        bool gravity = true;                  // +0x140: off while the rest state 2 holds the car
         bool damp_spin = true;                // +0x134
+        float drag_coefficient = 0;           // +0x1e4: phys+0x290, 0 on all stock cars
+        float drag_scale = 1;                 // +0x1e8: from ApplyPowerScale 0x479160
         bool rest_damping = true;             // +0x130
         float yaw_cap = 0;                    // +0x1e0
     };
@@ -363,6 +371,8 @@ private:
     void aux_drivetrain();
     void bottom_out();
     [[nodiscard]] bool bottom_out_impulses();
+    [[nodiscard]] int rest_test();
+    bool rest_stabilize();
     void aero_forces();
     void post_step();
     void solve_contacts();
@@ -462,6 +472,10 @@ private:
     BodyHits hits_;
     EndTouches end_touches_;
     float bottom_out_total_ = 0;  // only read by the effects, never by the physics
+    int rest_state_ = 0;          // PhysicsMover+0x74: 0 no rest, 1 damped, 2 stopped
+    int64_t rest_timer_ = 0;      // PhysicsMover+0x70: timestamp for the flipped-car reset
+    uint8_t wheel_flags_ = 0;     // car+0x86c: damaged wheel bits (0 normal)
+    float power_scale_override_ = 0;  // car+0x484: override applied after the launch pulse
     float forward_speed_ = 0;
     PerformanceMeasure measure_;
     static constexpr float kNitroTick = 0.00025f;  // 0x6cca38

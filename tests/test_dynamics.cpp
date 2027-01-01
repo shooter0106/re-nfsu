@@ -548,6 +548,102 @@ NFSU_TEST_DATA(dynamics_reset_state) {
     check(w.reset_state() == 0, fmt("nach 0.43 s: Zustand 0 (%d)", w.reset_state()));
 }
 
+NFSU_TEST_DATA(dynamics_wheel_flags_engine_scale) {
+    // 0x479160: with car+0x86c set and an active collision contact the engine torque is 0.4.
+    FlatGround ground;
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    Vehicle plain(rx7, ground), damaged(rx7, ground);
+    damaged.set_wheel_flags(1);
+    VehicleControls c;
+    c.throttle = 1;
+    for (int i = 0; i < 30; ++i) {
+        plain.step(c, kDt);
+        damaged.step(c, kDt);
+    }
+    const float normal_torque = plain.engine_output();
+    damaged.resolve_contact({-1, 0, 0}, 0.0001f);
+    damaged.step(c, kDt);
+    check(damaged.engine_output() < 0.5f * normal_torque,
+          fmt("wheel flag with contact: %.3f vs %.3f torque", damaged.engine_output(), normal_torque));
+}
+
+NFSU_TEST_DATA(dynamics_airborne_wheels_follow_motion) {
+    // 0x45f2b4: a computer driver with both front wheels in the air points the wheels along the movement, max 5°.
+    FlatGround ground;
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    Vehicle v(rx7, ground);
+    VehicleMotion m = v.motion();
+    m.position.z += 5.0f;
+    m.velocity = {10.0f, 0.5f, 0};
+    v.set_motion(m);
+    VehicleControls c;
+    c.wheel_angle = 0.35f;
+    for (int i = 0; i < 2; ++i) v.step(c, kDt);
+    const float expected = std::atan2(0.5f, 10.0f);
+    check(std::fabs(v.steer_angle() - expected) < 0.01f,
+          fmt("airborne wheels %.4f rad, movement %.4f", v.steer_angle(), expected));
+    check(std::fabs(v.steer_angle()) <= 5.0f / 57.29578f + 0.001f, "at most 5 degrees");
+}
+
+NFSU_TEST_DATA(dynamics_rest_state) {
+    // 0x47ac00 with 0x47aa40: a slow, upright car off the throttle is damped (state 1, factor 0x6b716c) and comes
+    // to rest (state 2, gravity off, wheels and body stopped) until the throttle opens again.
+    FlatGround ground;
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    Vehicle rolling(rx7, ground);
+    rolling.glide({0, 0, 0}, 0, 0.5f);
+    rolling.set_reset_grace(0);
+    rolling.step({}, kDt);
+    check(rolling.rest_state() == 1 && rolling.speed() < 0.5f,
+          fmt("0.5 m/s off throttle: state %d, speed %.3f", rolling.rest_state(), rolling.speed()));
+    Vehicle stopped(rx7, ground);
+    stopped.glide({0, 0, 0}, 0, 0.2f);
+    stopped.set_reset_grace(0);
+    stopped.step({}, kDt);
+    check(stopped.rest_state() == 2 && stopped.speed() == 0.0f,
+          fmt("0.2 m/s off throttle: state %d, speed %.3f", stopped.rest_state(), stopped.speed()));
+    VehicleControls c;
+    c.throttle = 1;
+    for (int i = 0; i < 60; ++i) stopped.step(c, kDt);
+    check(stopped.rest_state() == 0 && stopped.speed() > 0.5f,
+          fmt("throttle opens the rest state: state %d, speed %.3f", stopped.rest_state(), stopped.speed()));
+}
+
+NFSU_TEST_DATA(dynamics_manual_gearbox_requests) {
+    // RealDriver 0x461e10 ff: manual requests stay out of R and N and stop at the top gear.
+    FlatGround ground;
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    Vehicle v(rx7, ground);
+    VehicleControls c;
+    c.automatic = false;
+    c.brake = 1;
+    for (int i = 0; i < 30; ++i) v.step(c, kDt);
+    check(v.gear() == -1, "reverse from the brake pedal: " + std::to_string(v.gear()));
+    c.brake = 0;
+    c.shift = 1;
+    v.step(c, kDt);
+    c.shift = 0;
+    check(v.gear() == -1, "no manual shift out of R: " + std::to_string(v.gear()));
+    Vehicle second(rx7, ground);
+    c = {};
+    c.automatic = false;
+    c.throttle = 1;
+    c.shift = 1;
+    second.step(c, kDt);
+    c.shift = 0;
+    for (int i = 0; i < 60; ++i) second.step(c, kDt);
+    check(second.gear() == 1, "manual shift from N into first: " + std::to_string(second.gear()));
+    const int gear_before_top = second.gear();
+    for (int k = 0; k < 12; ++k) {
+        c.shift = 1;
+        second.step(c, kDt);
+        c.shift = 0;
+        for (int i = 0; i < 30; ++i) second.step(c, kDt);
+    }
+    check(gear_before_top >= 1 && second.gear() == rx7.transmission.gear_count,
+          fmt("manual shifts up into top gear: %d -> %d", gear_before_top, second.gear()));
+}
+
 NFSU_TEST_DATA(dynamics_wall_friction_vertical) {
     // No factor on the upward part against a track polygon (0x46c531 to 0x46c5c2): a car that falls along a wall is
     // held back by the whole friction, 0.1 of the normal part, not a quarter of that.

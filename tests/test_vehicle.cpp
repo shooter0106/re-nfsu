@@ -373,14 +373,14 @@ NFSU_TEST_DATA(vehicle_ground) {
               fmt("FlatGround(5): z %.3f (Boden + %.3f)", v.position().z, ride));
     }
     {
-        SlopeGround slope(0.15f);
+        SlopeGround slope(0.25f);
         Vehicle v(rx7, slope);
         v.reset({0, 0, 0}, 0);
         VehicleControls c;
         for (int i = 0; i < 180; ++i) v.step(c, kDt);
         // Die Ruhedämpfung (0x585410: +0.1/s bis Tabelle 0x70448c, Impuls * 8 * Ruhe) bremst das Anrollen stark.
         check(v.velocity().x < -0.2f && v.grounded() && v.forward().z > 0.1f,
-              fmt("Hang 15 %%: rollt bergab (vx %.2f), Nase oben (%.3f)", v.velocity().x, v.forward().z));
+              fmt("steep slope: rolls down (vx %.2f), nose up (%.3f)", v.velocity().x, v.forward().z));
     }
     {
         // Wände kommen nur noch über resolve_contact (Streckenkollision), nicht über GroundHit::is_wall.

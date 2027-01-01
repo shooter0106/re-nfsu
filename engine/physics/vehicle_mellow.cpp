@@ -152,7 +152,8 @@ void Vehicle::Mellow::substep(float h) const {
 // 0x474ca0: everything that follows from a new state, the bump stops and the forces for the next substep.
 void Vehicle::Mellow::settle() const {
     update_parts();
-    if (car.bottom_out_impulses()) update_parts();
+    const bool rest = car.rest_stabilize();
+    if (rest || car.bottom_out_impulses()) update_parts();
     add_forces();
 }
 
@@ -373,6 +374,9 @@ void Vehicle::set_mover(Mover m) {
     if (m == mover_) return;
     mover_ = m;
     body_.rest = 0;
+    body_.gravity = true;
+    rest_state_ = 0;
+    rest_timer_ = 0;
     for (Wheel& w : w_) {
         w.x = w.x_rate = w.fx = w.fy = w.torque = w.avg_torque = w.slip = 0;
         w.locked = 0;

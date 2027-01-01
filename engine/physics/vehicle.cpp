@@ -343,6 +343,7 @@ Vehicle::Vehicle(const CarInfo& info, const GroundSource& ground) : info_(info),
     random_offsets();
 
     reset({0, 0, 0}, 0);
+    reset_grace_until_ = 0;
 }
 
 // DriveTrain 0x46d760: Schaltpunkte zufällig verschieben, Bereiche +0xc8..+0xd4 (Vorgabe [-100, 0] aus
@@ -431,6 +432,11 @@ void Vehicle::reset(Vec3 position, float heading, float speed) {
     body_.pos = origin + cg;
     body_.momentum = body_.ang_momentum = body_.vel = body_.omega = body_.force = body_.torque = Vec3{};
     body_.rest = 0;
+    body_.gravity = true;
+    body_.drag_coefficient = info_.top_speed_limit;
+    body_.drag_scale = power_scale_;
+    wheel_flags_ = 0;
+    power_scale_override_ = 0;
     if (speed > 0) {
         body_.vel = body_.axis[0] * (speed + kResetExtraSpeed);
         body_.momentum = body_.vel * body_.mass;
@@ -466,10 +472,12 @@ void Vehicle::reset(Vec3 position, float heading, float speed) {
     drivetrain_.idle_brake = drivetrain_.row[24];
     reset_state_ = 0;
     collision_contacts_ = 0;
+    rest_state_ = 0;
+    rest_timer_ = 0;
     reset_timer_ = 0;
     last_collision_time_ = kNeverHit;
     last_contact_time_ = kNeverHit;
-    reset_grace_until_ = 0;
+    reset_grace_until_ = double(time_) + 2.0;
     wall_hit_ = {};
     boost_start_ = 0;  // die Motorhitze bleibt über ein Zurücksetzen erhalten (im Spiel offen)
     heat_.clock = time_;
@@ -674,6 +682,8 @@ void Vehicle::body_switches() {
     body_.damp_spin = body_active;
     body_.use_ground_inertia = body_active && wheels_on_ground_ != 0;
     aero_active_ = body_active;
+    // 0x4774a0: body+0x1e4 is phys+0x290, or 60 while car+0x86c has a damaged wheel.
+    body_.drag_coefficient = wheel_flags_ != 0 ? 60.0f : info_.top_speed_limit;
 }
 
 void Vehicle::frame_setup(float dt) {
@@ -733,6 +743,12 @@ void Vehicle::frame_setup(float dt) {
         if (drag_nitro_kick()) w.grip_scale *= kDragNitroGrip;
     }
     launch_pulse(dt);
+    if (power_scale_override_ != 0 && wheel_flags_ == 0) set_power_scale(power_scale_override_);
+}
+
+void Vehicle::set_power_scale(float s) {
+    power_scale_ = s;
+    body_.drag_scale = s;  // body+0x1e8, written by PhysicsMover::ApplyPowerScale 0x479160
 }
 
 // Wheel::LaunchPulseAndShiftGrip 0x479640, je Bild am Ende der Radschleife von 0x4774a0. Spalte = Zeile der
@@ -887,8 +903,8 @@ void Vehicle::settle() {
     post_step();
 }
 
-// RigidBody::GetDerivative 0x585410. Die Höchstgeschwindigkeitsbremse (+0x1e4 != 0) entfällt: phys+0x290 ist
-// bei allen Serienautos 0.
+// RigidBody::GetDerivative 0x585410. The body+0x1e4/+0x1e8 drag branch is kept as fields; phys+0x290 is 0 on all
+// shipped cars, and the branch is not evaluated when it is 0 (as in the original).
 void Vehicle::derivative_body(Vec3& dpos, Vec3 daxis[3], Vec3& dp, Vec3& dl, float& drest) const {
     dpos = body_.vel;
     // RigidBody::SkewTimesMatrix 0x585360: d(Achse)/dt = omega x Achse.
@@ -952,8 +968,8 @@ void Vehicle::aux_body() {
     if (w > kMaxSpin) body_.omega = body_.omega * (kMaxSpin / w);
     if (body_.rest < 0) body_.rest = 0;
     body_.force = body_.torque = Vec3{};
-    // Schwerkraft am Schwerpunkt (body+0x140 gesetzt).
-    add_force_at(body_.force, body_.torque, {0, 0, -kGravity * body_.mass}, {});
+    // Schwerkraft am Schwerpunkt (body+0x140 gesetzt; im Restzustand 2 aus).
+    if (body_.gravity) add_force_at(body_.force, body_.torque, {0, 0, -kGravity * body_.mass}, {});
 }
 
 // Wheel 0x586da0 (Nachrechnen): Kräfte zurücksetzen, Drehwinkel falten, Drehrichtungssperre.
@@ -1079,6 +1095,10 @@ float Vehicle::engine_torque_now() const {
     const dyn::UniformTable brake{3, e.idle_rpm, e.max_rpm, e.engine_brake.data()};
     const float thr = engine_.limiter_until == 0 ? engine_.throttle_scale * engine_.throttle : 0.0f;
     float drive = curve(rpm) * power_scale_ * boost_power_;  // Engine+0xa0 = car+0x404
+    // 0x479160: with a wheel flag and an active collision contact the engine scale is 0.4.
+    const bool active_contact =
+        collision_contacts_ > 0 || double(time_) - last_contact_time_ < kContactHoldTime;
+    if (wheel_flags_ != 0 && active_contact) drive *= 0.4f;  // 0x6cca20
     if (info_.torque_boost) drive *= kTorqueBoost;           // Engine+0x74 (0x46d014)
     drive *= thr;
     if (nitro_.start != 0) {
@@ -1242,10 +1262,11 @@ void Vehicle::shift_boost() {
     }
 }
 
-// PhysicsMover 0x477300 mit Suspension 0x588ab0: Stoß, wenn ein Federbein am oberen Anschlag in den Boden fährt;
-// danach alles mit Schritt 0 nachrechnen. Vermutet: 0x47ac00 liefert im Rennen 0.
+// PhysicsMover 0x477300: rest state 0x47ac00, then suspension bump stops 0x588ab0; if either acted, recompute the
+// parts with step 0.
 void Vehicle::bottom_out() {
-    if (!bottom_out_impulses()) return;
+    const bool rest = rest_stabilize();
+    if (!rest && !bottom_out_impulses()) return;
     const float h = h_;
     h_ = 0;
     aux_all();
@@ -1655,7 +1676,17 @@ void Vehicle::auto_gearbox(int request) {
 
 // Steering (physics/steering.h) with the driver's inputs.
 void Vehicle::steering(const VehicleControls& c, float dt) {
-    if (c.wheel_angle) return steering_.hold(*c.wheel_angle / kDegToRad);
+    if (c.wheel_angle) {
+        float angle = *c.wheel_angle;
+        // 0x45f2b4: with both front wheels in the air, a computer driver turns the wheels towards the direction
+        // the car moves, at most 5 degrees.
+        if (!w_[0].in_contact && !w_[1].in_contact && length(body_.vel) >= 1.0f) {
+            const float way = sim::atan2(body_.vel.y, body_.vel.x);
+            const float diff = wrap_pi(way - heading());
+            angle = clampf(diff, -5.0f * kDegToRad, 5.0f * kDegToRad);
+        }
+        return steering_.hold(angle / kDegToRad);
+    }
     SteeringFrame f;
     f.input = c.steer;
     f.forward_speed = forward_speed_;
