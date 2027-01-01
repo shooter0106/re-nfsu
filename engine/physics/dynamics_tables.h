@@ -115,6 +115,9 @@ inline constexpr PairTable kDriftYaw{5, kDriftYawPts};
 // Gleitfaktor der Hinterräder (wheel+0x180) über 0.55 |Gierrate| + 0.45 |Schräglauf|, Tabelle 0x705e1c -> 0x6ffe6c.
 inline constexpr float kDriftSlideData[10] = {1.1f, 0.93f, 0.86f, 0.82f, 0.8f, 0.792f, 0.78f, 0.77f, 0.765f, 0.76f};
 inline constexpr UniformTable kDriftSlide{10, 0, 1, kDriftSlideData};
+// DriftMode::YawDampingB 0x479510: table 0x705e30, data 0x6ffe94.
+inline constexpr float kDriftSlideBData[10] = {1.1f, 0.97f, 0.93f, 0.86f, 0.82f, 0.8f, 0.795f, 0.79f, 0.78f, 0.773f};
+inline constexpr UniformTable kDriftSlideB{10, 0, 1, kDriftSlideBData};
 inline constexpr UniformTable kSteerRate{6, 0, 10, kSteerRateData};
 inline constexpr UniformTable kSteerRateInput{6, 0, 1, kSteerRateInputData};
 

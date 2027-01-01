@@ -478,6 +478,7 @@ void Vehicle::reset(Vec3 position, float heading, float speed) {
     last_collision_time_ = kNeverHit;
     last_contact_time_ = kNeverHit;
     reset_grace_until_ = double(time_) + 2.0;
+    rest_reset_ = false;
     wall_hit_ = {};
     boost_start_ = 0;  // die Motorhitze bleibt über ein Zurücksetzen erhalten (im Spiel offen)
     heat_.clock = time_;
@@ -1359,6 +1360,7 @@ void Vehicle::post_step() {
     if (boost_grip_ > 1) level_boosted();
     if (mode_ == DriveMode::Drag && wheels_on_ground_ >= 4) drag_pitch();
     if (mode_ == DriveMode::Drift) drift_yaw_damping();
+    if (alternate_drift_) drift_yaw_damping_b();
 }
 
 // 0x479c30 (physics/assists.h): not in drift, front wheel force along the car as in 0x587de0.
@@ -1424,6 +1426,18 @@ void Vehicle::drift_yaw_damping() {
         body_.torque = body_.torque + frame_axis_[2] * k;
     }
     const float s = dyn::kDriftSlide(std::fabs(yaw) * row[3] + (1.0f - row[3]) * std::fabs(slip));
+    w_[2].slide_scale = w_[3].slide_scale = s;
+}
+
+// DriftMode::YawDampingB 0x479510: the same damping with fixed -25 (0x6b7130) and a 0.275 share (0x6b7134) of
+// the slip in the rear slide scale.
+void Vehicle::drift_yaw_damping_b() {
+    const float slip = frame_slip_, yaw = frame_yaw_;
+    if (slip * yaw > 0) {
+        const float k = -25.0f * dyn::kDriftYaw(std::fabs(slip)) * yaw;
+        body_.torque = body_.torque + frame_axis_[2] * k;
+    }
+    const float s = dyn::kDriftSlideB(std::fabs(slip) * 0.275f + (1.0f - 0.275f) * std::fabs(yaw));
     w_[2].slide_scale = w_[3].slide_scale = s;
 }
 

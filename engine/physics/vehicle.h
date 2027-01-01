@@ -251,10 +251,13 @@ public:
     void set_engine_heat(float h) { heat_.heat = h; }                   // Totalschaden: 1.5 (0x465d00)
 
     const WheelState& wheel(int i) const { return view_[static_cast<size_t>(i)]; }
+    [[nodiscard]] float wheel_slide_scale(int i) const { return w_[static_cast<size_t>(i)].slide_scale; }
     // Sum of all bump stop impulses since the start (bottom_out, t*m/s). The original sums them per frame in
     // car+0x330 (0x476240) for the landing effects; a reader takes the difference.
     float bottom_out_total() const { return bottom_out_total_; }
     [[nodiscard]] int rest_state() const { return rest_state_; }  // PhysicsMover+0x74: 0 none, 1 damped, 2 stopped
+    [[nodiscard]] bool take_rest_reset() { return std::exchange(rest_reset_, false); }
+    void set_alternate_drift(bool on) { alternate_drift_ = on; }  // [0x78a346] / [0x7361a0]
     const CarInfo& info() const { return info_; }
 
     // Weltmatrix des Modells (Zeilenvektoren wie D3D): Zeilen vorn, links, oben, Modellursprung.
@@ -406,6 +409,7 @@ private:
     float steer_word_angle() const;
     void launch_pulse(float dt);
     void drift_yaw_damping();
+    void drift_yaw_damping_b();
     void front_drive_assist();
     void level_boosted();
     void drag_pitch();
@@ -476,6 +480,8 @@ private:
     int64_t rest_timer_ = 0;      // PhysicsMover+0x70: timestamp for the flipped-car reset
     uint8_t wheel_flags_ = 0;     // car+0x86c: damaged wheel bits (0 normal)
     float power_scale_override_ = 0;  // car+0x484: override applied after the launch pulse
+    bool alternate_drift_ = false;    // [0x78a346] / [0x7361a0]: 0x479510
+    bool rest_reset_ = false;         // 0x428080: car+0x87c request after 1 s on side or roof
     float forward_speed_ = 0;
     PerformanceMeasure measure_;
     static constexpr float kNitroTick = 0.00025f;  // 0x6cca38

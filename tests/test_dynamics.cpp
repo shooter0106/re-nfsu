@@ -567,6 +567,24 @@ NFSU_TEST_DATA(dynamics_wheel_flags_engine_scale) {
           fmt("wheel flag with contact: %.3f vs %.3f torque", damaged.engine_output(), normal_torque));
 }
 
+NFSU_TEST_DATA(dynamics_alternate_drift_damping) {
+    // 0x479510: fixed -25 yaw damping and the 0.275 slip mix of table 0x705e30 when the third flag is set.
+    FlatGround ground;
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    Vehicle plain(rx7, ground), alt(rx7, ground);
+    alt.set_alternate_drift(true);
+    for (Vehicle* v : {&plain, &alt}) {
+        v->glide({0, 0, 0}, 0, 10.0f);
+        VehicleMotion m = v->motion();
+        m.velocity = {10.0f, 1.0f, 0};
+        m.spin = {0, 0, 1.0f};
+        v->set_motion(m);
+        v->step({}, kDt);
+    }
+    check(std::fabs(plain.wheel_slide_scale(2) - 1.0f) < 0.01f && alt.wheel_slide_scale(2) < 0.99f,
+          fmt("alternate drift slide %.3f vs plain %.3f", alt.wheel_slide_scale(2), plain.wheel_slide_scale(2)));
+}
+
 NFSU_TEST_DATA(dynamics_airborne_wheels_follow_motion) {
     // 0x45f2b4: a computer driver with both front wheels in the air points the wheels along the movement, max 5°.
     FlatGround ground;

@@ -25,7 +25,7 @@ constexpr int64_t kRestFlipTicks = 4000;  // 1.0 s, 0x6b7188
 int Vehicle::rest_test() {
     const float throttle = throttle_;
     // MellowMover does not maintain wheels_on_ground_ during its substeps; its CarState count is not this state.
-    const bool grounded = mover_ == Mover::Full && wheels_on_ground_ > 0;
+    const bool grounded = mover_ == Mover::Full && wheels_on_ground_ > 0 && body_.axis[2].z > 0.7f;
     if (throttle > kRestThrottle && grounded) {
         rest_state_ = 0;
         return 0;
@@ -37,7 +37,7 @@ int Vehicle::rest_test() {
         return 0;
     }
     const bool upright = std::fabs(body_.axis[0].z) <= kRestMaxTilt && std::fabs(body_.axis[1].z) <= kRestMaxTilt &&
-                         body_.axis[2].z > 0.7f;
+                         std::fabs(body_.axis[2].z) > 0.7f;
     if (!upright && grounded) {
         rest_state_ = 0;
         return 0;
@@ -83,7 +83,10 @@ bool Vehicle::rest_stabilize() {
     if (body_.axis[2].z < kRestFlipZ) {
         if (rest_timer_ == 0) rest_timer_ = ticks();
         // The original requests a reset after 1 s on the side or roof through 0x428080.
-        if (ticks() - rest_timer_ > kRestFlipTicks) rest_timer_ = ticks();
+        if (ticks() - rest_timer_ > kRestFlipTicks) {
+            rest_reset_ = true;
+            rest_timer_ = ticks();
+        }
     } else {
         rest_timer_ = 0;
     }
