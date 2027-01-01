@@ -654,11 +654,15 @@ NFSU_TEST_DATA(dynamics_manual_gearbox_requests) {
     c.brake = 1;
     for (int i = 0; i < 30; ++i) v.step(c, kDt);
     check(v.gear() == -1, "reverse from the brake pedal: " + std::to_string(v.gear()));
-    c.brake = 0;
     c.shift = 1;
     v.step(c, kDt);
     c.shift = 0;
-    check(v.gear() == -1, "no manual shift out of R: " + std::to_string(v.gear()));
+    check(v.gear() == -1 && v.gear_request() == 0, "no manual shift out of R: " + std::to_string(v.gear()));
+    c.shift = -1;
+    v.step(c, kDt);
+    c.shift = 0;
+    check(v.gear_request() == 0, "no manual shift down out of R: " + std::to_string(v.gear_request()));
+    c.brake = 0;
     Vehicle second(rx7, ground);
     c = {};
     c.automatic = false;

@@ -138,7 +138,6 @@ The race times of the opponents hardly changed with it (mean of 32 races with th
 | Uhr | eigene Uhr `time_` statt DAT_0073ad34·0.00025 | Begrenzer |
 | Contacts for stamp and reset state | one count per wall or car contact and step (`resolve_contact`, `collide`) | the original counts pairs of its GJK collision system (0x467220, 0x4672a0) |
 | Walls | [contact search](module-dynamics/contacts.md#contact-search); pushed out after the step instead of stopping at the time of impact | `GroundHit::is_wall` only counts as "no ground" |
-| Handschaltung | Gangwunsch = aktueller Zielgang ± 1 über RealDriver+0x1d4 | Tastenhandler 0x461e10 ff. nicht gelesen |
 
 ## Beläge (Karte 3524)
 

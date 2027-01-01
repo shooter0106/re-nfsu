@@ -577,13 +577,23 @@ void Vehicle::pedals(const VehicleControls& c) {
         // RealDriver::SetLowGear 0x4615b0 über vtable+0x34: zurück auf Automatik (-1) bzw. 1. Gang (2).
         if (gear_request_ == 0) gear_request_ = c.automatic ? -1 : 2;
     }
-    // Handschaltung 0x461e70/0x461f40: Anforderung +- 1 über RealDriver+0x1d4, aus R und N nicht hinaus bzw. hinein.
+    // Handschaltung 0x461e70/0x461f40: Anforderung +- 1 über RealDriver+0x1d4, aus R nicht heraus, oben begrenzt.
+    // Mit Fußkupplung (Typ 3) geht das Herunterschalten vom tatsächlichen Gang aus (0x461f65), sonst vom Wunsch.
     if (!c.automatic) {
         // Im Drag nach einem Zurücksetzen mindestens der erste Gang (eigene Regel, sonst stünde der Wunsch auf N).
         if (gear_request_ < 0)
             gear_request_ = mode_ == DriveMode::Drag ? std::max(drivetrain_.target, 2) : drivetrain_.target;
-        if (c.shift != 0 && gear_request_ != 0)
-            gear_request_ = std::clamp(gear_request_ + c.shift, 1, info_.transmission.gear_count + 1);
+        const int top = info_.transmission.gear_count + 1;
+        if (c.shift > 0 && gear_request_ != 0)
+            gear_request_ = std::min(gear_request_ + 1, top);
+        else if (c.shift < 0 && gear_request_ != 0) {
+            if (drivetrain_.foot_clutch) {
+                const int g = drivetrain_.gear;
+                gear_request_ = g >= 2 ? g - 1 : g;
+            } else if (gear_request_ >= 2) {
+                gear_request_ -= 1;
+            }
+        }
     } else if (gear_request_ > 0) {
         gear_request_ = -1;
     }

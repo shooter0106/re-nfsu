@@ -167,6 +167,7 @@ public:
     int reset_state() const { return reset_state_; }  // car+0x38: 0 normal, 1 impact, 2 contact
 
     int gear() const { return drivetrain_.gear - 1; }  // -1 R, 0 N, 1..n (intern 0 R, 1 N, 2.. wie 0x46d9f0)
+    int gear_request() const { return gear_request_; }  // RealDriver+0x1d4: -1 auto, 0 R, 1 N, 2..
     bool shifting() const { return drivetrain_.target != drivetrain_.gear || drivetrain_.state != 3; }
     float rpm() const;
     float engine_output() const { return engine_torque_; }  // Motormoment des letzten Schritts, kN*m
