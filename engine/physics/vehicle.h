@@ -494,6 +494,7 @@ private:
     float bottom_out_total_ = 0;  // only read by the effects, never by the physics
     int rest_state_ = 0;          // PhysicsMover+0x74: 0 no rest, 1 damped, 2 stopped
     bool body_active_ = true;     // [car+0x3c]+0x1d: collision body enabled (0 in rest state 2)
+    const Vehicle* crash_partner_ = nullptr;  // pair mark +0x10: short crash arm until the bodies part
     int64_t rest_timer_ = 0;      // PhysicsMover+0x70: timestamp for the flipped-car reset
     uint8_t wheel_flags_ = 0;     // car+0x86c: damaged wheel bits (0 normal)
     int car_gear_ = 1;            // CarState+0x398 mirror of DriveTrain+0x3c, updated in refresh_state

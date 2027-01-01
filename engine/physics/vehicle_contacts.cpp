@@ -280,14 +280,25 @@ float Vehicle::collide_with_train(const ConvexHull& hull, const Mat4& frame, Vec
 bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
     if (impulse_out) *impulse_out = 0;
     if (!a.body_active_ && !b.body_active_) return false;  // 0x420380 skips pairs of two inactive bodies
+    const bool was_paired = a.crash_partner_ == &b || b.crash_partner_ == &a;
+    const auto clear_pair = [&] {
+        if (a.crash_partner_ == &b) a.crash_partner_ = nullptr;
+        if (b.crash_partner_ == &a) b.crash_partner_ = nullptr;
+    };
     const Vec3 apart = b.body_.pos - a.body_.pos;
     const float reach = a.hull_->radius + b.hull_->radius;
-    if (dot(apart, apart) > reach * reach) return false;
+    if (dot(apart, apart) > reach * reach) {
+        if (was_paired) clear_pair();
+        return false;
+    }
     // b seen from a's body axes
     const Vec3 axes[3] = {a.to_body(b.body_.axis[0]), a.to_body(b.body_.axis[1]), a.to_body(b.body_.axis[2])};
     const ConvexHull other = b.hull_->placed(axes, a.to_body(apart));
     HullPush push;
-    if (!hull_overlap(*a.hull_, other, a.to_body({0, 0, 1}), push)) return false;
+    if (!hull_overlap(*a.hull_, other, a.to_body({0, 0, 1}), push)) {
+        if (was_paired) clear_pair();
+        return false;
+    }
     Vec3 n;
     a.to_world(push.dir, n);  // from b to a
     n.z = 0;
@@ -324,13 +335,16 @@ bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
         a.contacts_.add(contact);
         // 0x46bae0 calls 0x465830 -> 0x465d00 (0x46c3ee) before it applies the impulse (0x46c5d2), so the crashing
         // hit already turns the cars with the factor of state 1.
-        const bool crash = hit >= kCrashImpulse && (a.reset_state_ == 0 || b.reset_state_ == 0);
-        if (crash) {
+        const bool new_crash = hit >= kCrashImpulse && (a.reset_state_ == 0 || b.reset_state_ == 0);
+        if (new_crash) {
             if (a.reset_state_ == 0) a.reset_state_ = 1;
             if (b.reset_state_ == 0) b.reset_state_ = 1;
+            a.crash_partner_ = &b;
+            b.crash_partner_ = &a;
         }
-        a.apply_collision_impulse(crash ? a.crash_arm(ra) : ra, impulse);
-        b.apply_collision_impulse(crash ? b.crash_arm(rb) : rb, impulse * -1.0f);
+        const bool crash_arm = new_crash || was_paired;  // pair mark +0x10 stays until the bodies part
+        a.apply_collision_impulse(crash_arm ? a.crash_arm(ra) : ra, impulse);
+        b.apply_collision_impulse(crash_arm ? b.crash_arm(rb) : rb, impulse * -1.0f);
     }
     a.refresh_state();
     b.refresh_state();
