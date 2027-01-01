@@ -30,7 +30,6 @@ This page compares re-nfsu with the PC version of Speed.exe 1.4. The links lead 
 
 **Driving and racing**
 
-- [Handbrake](module-dynamics.md#offen) has no timed hold near standstill (`0x461a6d` to `0x461ac8`).
 - [Wrong way](race/rennablauf.md) skips the first warning's check for fewer than four grounded wheels (`0x430f80`, `car+0x3cc`).
 - [Victory style points](module-garage/style-and-reputation.md#abweichungen) lack the second trigger when the race ends without crossing the finish line (`0x43c2ef`).
 - [Free run](module-free-run.md) ignores the mode option at `0x78a337` read by `0x42edb6`.
@@ -126,7 +125,7 @@ This page compares re-nfsu with the PC version of Speed.exe 1.4. The links lead 
 - [Ground lookup](module-collision.md) returns the highest surface below the limit. The original takes the first qualifying hit in cache order.
 - [Collision geometry](module-collision.md) is decoded up front. Point queries use one cell, duplicate polygons are sorted out and sweeps need no 30 m subdivision.
 - [Ground queries](module-collision.md) separate the search up to 1 m above the point from the unrestricted height lookup and skip nearly vertical planes.
-- [Cars against walls and cars](module-dynamics/contacts.md#contact-search) use separating axes and move apart after the step. The original uses GJK and stops at impact.
+- [Cars against cars](module-dynamics/contacts.md#contact-search) use separating axes and move apart after the step. The original uses GJK and stops at impact.
 - [Contact counts](module-dynamics.md) count resolved hits per step for reset state and timing. The original counts collision pairs.
 - [Fixed bodies](module-dynamics/contacts.md) include cars without a rigid body in the original. Every car here has a rigid body.
 - [Car hits on street props](module-street-props.md) are traced back along relative motion after the step.
