@@ -115,6 +115,8 @@ public:
     // (road_contacts.cpp).
     void meet_road(const TrackCollision& collision);
     [[nodiscard]] float road_impulse() const { return road_impulse_; }  // the largest one of the last meet_road
+    [[nodiscard]] float wall_impulse() const { return wall_impulse_; }  // same for flag 2 walls
+    [[nodiscard]] int wall_contacts() const { return wall_contacts_; }  // wall polygons touched in the last meet_road
 
     // Car against car: overlap of the two hulls (hull_overlap), impulse as Contact::ResolveImpulse 0x46bae0 between
     // two CarCollisionBody. True if the cars touched; impulse gets the size of the impulse (0 while they move
@@ -372,6 +374,7 @@ private:
     void refit_parts();   // the same with the physics the car has now
     [[nodiscard]] BodyPose pose() const;
     void take_road_contact(BodyPath& path, const RoadTouch& touch, uint32_t polygon, rigid::ContactMaterial material);
+    void take_wall_contact(BodyPath& path, const RoadTouch& touch, uint32_t polygon);
     void frame_setup(float dt);
     void integrate(float h);
     void derivative_body(Vec3& dpos, Vec3 daxis[3], Vec3& dp, Vec3& dl, float& drest);
@@ -473,6 +476,8 @@ private:
     BodyPose step_start_;  // of the last step
     float step_dt_ = 0;
     float road_impulse_ = 0;
+    float wall_impulse_ = 0;
+    int wall_contacts_ = 0;
     std::vector<HeldSide> held_sides_;
     bool human_driver_ = false;
     bool stability_control_ = true;

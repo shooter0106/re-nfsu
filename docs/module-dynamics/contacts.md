@@ -118,7 +118,6 @@ So the 0.6 of the road only counts for a car on its roof or side. The restitutio
 **Different here:**
 
 - A new polygon body is 1 m deep for its first test and thin after that (0x467db0). Here it is always thin. The two differ only if the hull gets through a polygon within one frame, which takes 65 m/s straight down.
-- Walls stay with their own test after the road contacts.
 - The sparks are missing (0x465830). The sounds: [module-audio](../module-audio/impacts-and-wind.md#hits-on-walls-the-road-and-cars).
 
 Reference cases, GOLF at 60 Hz (tests `collision_car_on_roof`, `collision_car_on_side`, `collision_car_floor`). They are numbers of the engine, not measured in the original:

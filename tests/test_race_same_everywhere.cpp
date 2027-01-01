@@ -85,14 +85,14 @@ struct Expected {
 };
 
 void compare(const std::string& game_dir) {
-    for (const Expected& e : {Expected{1102, false, 0, StreetPropsMode::Off, 0x45786f29u, 2, 250},
-                              Expected{1102, true, 0, StreetPropsMode::Off, 0x737af5b9u, 0, 200},
-                              Expected{1102, false, 1, StreetPropsMode::Off, 0x7986385du, 2, 325},
-                              Expected{1001, false, 1, StreetPropsMode::Off, 0x0bcdfea1u, 0, 444},
-                              Expected{1102, false, 0, StreetPropsMode::Original, 0x472c9dd6u, 2, 250},
-                              Expected{1102, true, 0, StreetPropsMode::Original, 0x81a3762au, 0, 200},
-                              Expected{1102, false, 1, StreetPropsMode::Original, 0x4d9450ceu, 2, 325},
-                              Expected{1001, false, 1, StreetPropsMode::Original, 0x98024fd9u, 0, 449}}) {
+    for (const Expected& e : {Expected{1102, false, 0, StreetPropsMode::Off, 0xd4558c09u, 2, 250},
+                              Expected{1102, true, 0, StreetPropsMode::Off, 0x483f2c96u, 1, 252},
+                              Expected{1102, false, 1, StreetPropsMode::Off, 0x11e5baccu, 2, 333},
+                              Expected{1001, false, 1, StreetPropsMode::Off, 0xe8b40c23u, 0, 491},
+                              Expected{1102, false, 0, StreetPropsMode::Original, 0x40ba8f12u, 2, 250},
+                              Expected{1102, true, 0, StreetPropsMode::Original, 0x69005c2au, 1, 200},
+                              Expected{1102, false, 1, StreetPropsMode::Original, 0xcd8e05e8u, 2, 350},
+                              Expected{1001, false, 1, StreetPropsMode::Original, 0x577f2757u, 0, 444}}) {
         RaceSetup setup;
         setup.track_id = e.track;
         setup.reverse = e.reverse;

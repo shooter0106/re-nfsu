@@ -38,6 +38,7 @@ struct RoadTouch {
     Vec3 push;       // the way out of the polygon when no moment without overlap was found
     Vec3 point;      // world
     Vec3 normal;     // towards the body
+    bool upright = false;  // wall face steeper than kWallNormalZ
 };
 
 // Nothing if the hull (body axes, around the centre of mass) does not cut the polygon at the end of the path. The
