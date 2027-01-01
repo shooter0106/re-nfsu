@@ -196,6 +196,9 @@ public:
     float power_scale() const { return power_scale_; }
     // car+0x86c: bit mask of damaged wheels (0 in every normal race).
     void set_wheel_flags(uint8_t mask) { wheel_flags_ = mask; }
+    // phys+0x290 (body+0x1e4) and body+0x13c, 0/false on all stock cars.
+    void set_top_speed_limit(float limit) { top_speed_limit_override_ = limit; }
+    void set_drag_boost(bool on) { drag_boost_ = on; }
     // car+0x484: power scale override applied at the end of a frame when no wheel flag is set.
     void set_power_scale_override(float s) { power_scale_override_ = s; }
     // car+0x47c: share of the drag that a car in front takes away (physics/slipstream.h), stays until the next call.
@@ -285,6 +288,7 @@ private:
         bool damp_spin = true;                // +0x134
         float drag_coefficient = 0;           // +0x1e4: phys+0x290, 0 on all stock cars
         float drag_scale = 1;                 // +0x1e8: from ApplyPowerScale 0x479160
+        bool drag_boost = false;              // +0x13c: drag times 1.03
         bool rest_damping = true;             // +0x130
         float yaw_cap = 0;                    // +0x1e0
     };
@@ -365,7 +369,7 @@ private:
     void take_road_contact(BodyPath& path, const RoadTouch& touch, uint32_t polygon, rigid::ContactMaterial material);
     void frame_setup(float dt);
     void integrate(float h);
-    void derivative_body(Vec3& dpos, Vec3 daxis[3], Vec3& dp, Vec3& dl, float& drest) const;
+    void derivative_body(Vec3& dpos, Vec3 daxis[3], Vec3& dp, Vec3& dl, float& drest);
     void aux_all();
     void aux_body();
     void aux_wheel(Wheel& w);
@@ -479,6 +483,8 @@ private:
     int rest_state_ = 0;          // PhysicsMover+0x74: 0 no rest, 1 damped, 2 stopped
     int64_t rest_timer_ = 0;      // PhysicsMover+0x70: timestamp for the flipped-car reset
     uint8_t wheel_flags_ = 0;     // car+0x86c: damaged wheel bits (0 normal)
+    float top_speed_limit_override_ = -1;  // test/debug override of phys+0x290 (-1 keeps CarInfo)
+    bool drag_boost_ = false;     // body+0x13c
     float power_scale_override_ = 0;  // car+0x484: override applied after the launch pulse
     bool alternate_drift_ = false;    // [0x78a346] / [0x7361a0]: 0x479510
     bool rest_reset_ = false;         // 0x428080: car+0x87c request after 1 s on side or roof

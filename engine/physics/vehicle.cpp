@@ -684,7 +684,9 @@ void Vehicle::body_switches() {
     body_.use_ground_inertia = body_active && wheels_on_ground_ != 0;
     aero_active_ = body_active;
     // 0x4774a0: body+0x1e4 is phys+0x290, or 60 while car+0x86c has a damaged wheel.
-    body_.drag_coefficient = wheel_flags_ != 0 ? 60.0f : info_.top_speed_limit;
+    const float limit = top_speed_limit_override_ >= 0 ? top_speed_limit_override_ : info_.top_speed_limit;
+    body_.drag_coefficient = wheel_flags_ != 0 ? 60.0f : limit;
+    body_.drag_boost = drag_boost_;
 }
 
 void Vehicle::frame_setup(float dt) {
@@ -904,9 +906,28 @@ void Vehicle::settle() {
     post_step();
 }
 
-// RigidBody::GetDerivative 0x585410. The body+0x1e4/+0x1e8 drag branch is kept as fields; phys+0x290 is 0 on all
-// shipped cars, and the branch is not evaluated when it is 0 (as in the original).
-void Vehicle::derivative_body(Vec3& dpos, Vec3 daxis[3], Vec3& dp, Vec3& dl, float& drest) const {
+// RigidBody::GetDerivative 0x585410.
+void Vehicle::derivative_body(Vec3& dpos, Vec3 daxis[3], Vec3& dp, Vec3& dl, float& drest) {
+    // Top-speed limit on body+0x1e4 (phys+0x290; 0 on all stock cars, set to 60 by damaged wheel flags).
+    // The speed is the horizontal one times 2.236 (0x6ccbcc) against a limit mixed from body+0x1e8
+    // (power scale), 1.9 (0x6ccbd0), 1.03 (0x6b5b84) with body+0x13c and the forward tilt:
+    // 1 - 0.1/0.3 * clamp(forward.z, -0.3, 0.3) (0x6b5b54..0x6b5b60). Above it, an active forward force is
+    // replaced in the car frame by k = min(-5 * clamp(|forward.z|, 0, 0.3), -0.5) (0x6b5b64, 0x6b5b68).
+    if (body_.drag_coefficient != 0) {
+        float limit = body_.drag_scale * body_.drag_coefficient + 1.9f;
+        if (body_.drag_boost) limit *= 1.03f;
+        const float tilt = body_.axis[0].z;
+        const float clamped = std::min(std::fabs(tilt), 0.3f);
+        limit *= 1.0f - (0.1f / 0.3f) * std::clamp(tilt, -0.3f, 0.3f);
+        const float speed = std::sqrt(body_.vel.x * body_.vel.x + body_.vel.y * body_.vel.y) * 2.23602486f;
+        if (speed > limit && dot(body_.axis[0], body_.force) > 0) {
+            Vec3 local = to_body(body_.force);
+            local.x = std::min(-5.0f * clamped, -0.5f);
+            Vec3 world;
+            to_world(local, world);
+            body_.force = world;
+        }
+    }
     dpos = body_.vel;
     // RigidBody::SkewTimesMatrix 0x585360: d(Achse)/dt = omega x Achse.
     for (int k = 0; k < 3; ++k) daxis[k] = cross(body_.omega, body_.axis[k]);

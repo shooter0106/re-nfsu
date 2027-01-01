@@ -567,6 +567,23 @@ NFSU_TEST_DATA(dynamics_wheel_flags_engine_scale) {
           fmt("wheel flag with contact: %.3f vs %.3f torque", damaged.engine_output(), normal_torque));
 }
 
+NFSU_TEST_DATA(dynamics_top_speed_limit) {
+    // 0x585410 body+0x1e4/+0x1e8: above the speed limit (horizontal speed * 2.236 against the drag limit)
+    // a forward force is replaced by a negative one in the car frame.
+    FlatGround ground;
+    const CarInfo& rx7 = find_car_info(cars(game_dir), "RX7");
+    Vehicle plain(rx7, ground), limited(rx7, ground);
+    limited.set_top_speed_limit(0.1f);
+    VehicleControls c;
+    c.throttle = 1;
+    for (Vehicle* v : {&plain, &limited}) {
+        v->glide({0, 0, 0}, 0, 15.0f, kInGear);
+        for (int i = 0; i < 10; ++i) v->step(c, kDt);
+    }
+    check(limited.forward_speed() < plain.forward_speed() - 0.5f,
+          fmt("top speed limit: %.2f m/s vs plain %.2f m/s", limited.forward_speed(), plain.forward_speed()));
+}
+
 NFSU_TEST_DATA(dynamics_alternate_drift_damping) {
     // 0x479510: fixed -25 yaw damping and the 0.275 slip mix of table 0x705e30 when the third flag is set.
     FlatGround ground;
