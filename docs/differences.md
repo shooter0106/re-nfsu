@@ -31,11 +31,7 @@ This page compares re-nfsu with the PC version of Speed.exe 1.4. The links lead 
 **Driving and racing**
 
 - [Nitrous](module-dynamics.md#offen) consumes a shot at ignition and keeps burning on release. With `0x7000e8` set, the original charges only for time held (`0x4654f0`, `0x431c99`, `0x465530`).
-- [Launch grip](module-dynamics.md#offen) skips the race-state and post-reset grace checks (`0x479640`, `0x736194`, `0x4280a0`).
 - [Handbrake](module-dynamics.md#offen) has no timed hold near standstill (`0x461a6d` to `0x461ac8`).
-- [Power scaling](module-dynamics.md#offen) lacks the 0.4 multiplier selected by `car+0x86c` (`0x479160`).
-- [Body forces](module-dynamics.md#offen) omit the speed brake and extra drag at `body+0x1e4` and `+0x1e8` (`0x585410`). Both are zero on stock cars.
-- [Airborne opponents](module-dynamics/opponents.md) lack the steering correction of up to 5° along the direction of travel when both front wheels lift (`0x45f2b4`).
 - [Wrong way](race/rennablauf.md) skips the first warning's check for fewer than four grounded wheels (`0x430f80`, `car+0x3cc`).
 - [Victory style points](module-garage/style-and-reputation.md#abweichungen) lack the second trigger when the race ends without crossing the finish line (`0x43c2ef`).
 - [Free run](module-free-run.md) ignores the mode option at `0x78a337` read by `0x42edb6`.
