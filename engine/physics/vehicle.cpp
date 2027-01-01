@@ -588,7 +588,7 @@ void Vehicle::pedals(const VehicleControls& c) {
             gear_request_ = std::min(gear_request_ + 1, top);
         else if (c.shift < 0 && gear_request_ != 0) {
             if (drivetrain_.foot_clutch) {
-                const int g = drivetrain_.gear;
+                const int g = car_gear_;
                 gear_request_ = g >= 2 ? g - 1 : g;
             } else if (gear_request_ >= 2) {
                 gear_request_ -= 1;
@@ -1750,6 +1750,7 @@ void Vehicle::steering(const VehicleControls& c, float dt) {
 
 // PhysicsMover::RefreshCarState 0x4789d0 und die Darstellungswerte.
 void Vehicle::refresh_state() {
+    car_gear_ = drivetrain_.gear;  // CarState+0x398, copied from DriveTrain+0x3c by 0x4789d0
     forward_speed_ = dot(body_.vel, body_.axis[0]);
     frame_slip_ = slip_angle();
     frame_yaw_ = body_.omega.z;  // CarState+0x98

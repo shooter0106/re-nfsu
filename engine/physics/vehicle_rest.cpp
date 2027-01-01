@@ -26,7 +26,9 @@ int Vehicle::rest_test() {
     const float throttle = throttle_;
     // MellowMover does not maintain wheels_on_ground_ during its substeps; its CarState count is not this state.
     const bool grounded = mover_ == Mover::Full && wheels_on_ground_ > 0 && body_.axis[2].z > 0.7f;
-    if (throttle > kRestThrottle && grounded) {
+    // 0x47aa40: throttle wakes the rest state only in gear (CarState+0x398 != 1) and with a wheel down.
+    const bool wheels_down = wheels_on_ground_ > 0;
+    if (throttle > kRestThrottle && car_gear_ != 1 && wheels_down) {
         rest_state_ = 0;
         return 0;
     }

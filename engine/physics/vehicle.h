@@ -484,6 +484,7 @@ private:
     int rest_state_ = 0;          // PhysicsMover+0x74: 0 no rest, 1 damped, 2 stopped
     int64_t rest_timer_ = 0;      // PhysicsMover+0x70: timestamp for the flipped-car reset
     uint8_t wheel_flags_ = 0;     // car+0x86c: damaged wheel bits (0 normal)
+    int car_gear_ = 1;            // CarState+0x398 mirror of DriveTrain+0x3c, updated in refresh_state
     float top_speed_limit_override_ = -1;  // test/debug override of phys+0x290 (-1 keeps CarInfo)
     bool drag_boost_ = false;     // body+0x13c
     float power_scale_override_ = 0;  // car+0x484: override applied after the launch pulse
