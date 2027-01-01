@@ -25,7 +25,7 @@ constexpr int64_t kRestFlipTicks = 4000;  // 1.0 s, 0x6b7188
 int Vehicle::rest_test() {
     const float throttle = throttle_;
     // MellowMover does not maintain wheels_on_ground_ during its substeps; its CarState count is not this state.
-    const bool grounded = mover_ == Mover::Full && wheels_on_ground_ > 0 && body_.axis[2].z > 0.7f;
+    const bool grounded = wheels_on_ground_ > 0;
     // 0x47aa40: throttle wakes the rest state only in gear (CarState+0x398 != 1) and with a wheel down.
     const bool wheels_down = wheels_on_ground_ > 0;
     if (throttle > kRestThrottle && car_gear_ != 1 && wheels_down) {
@@ -38,8 +38,7 @@ int Vehicle::rest_test() {
         rest_state_ = 0;
         return 0;
     }
-    const bool upright = std::fabs(body_.axis[0].z) <= kRestMaxTilt && std::fabs(body_.axis[1].z) <= kRestMaxTilt &&
-                         std::fabs(body_.axis[2].z) > 0.7f;
+    const bool upright = std::fabs(body_.axis[0].z) <= kRestMaxTilt && std::fabs(body_.axis[1].z) <= kRestMaxTilt;
     if (!upright && grounded) {
         rest_state_ = 0;
         return 0;
@@ -49,7 +48,7 @@ int Vehicle::rest_test() {
         return 0;
     }
     // 0x42aa70: wheels on the ground count as supported; without wheels a flat collision surface is needed.
-    const bool supported = grounded || (mover_ == Mover::Full && reset_state_ == 2);
+    const bool supported = mover_ == Mover::Full ? (grounded || reset_state_ == 2) : (grounded && upright);
     if (!supported) {
         rest_state_ = 0;
         return 0;
