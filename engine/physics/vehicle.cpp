@@ -474,6 +474,7 @@ void Vehicle::reset(Vec3 position, float heading, float speed) {
     collision_contacts_ = 0;
     rest_state_ = 0;
     rest_timer_ = 0;
+    body_active_ = true;
     reset_timer_ = 0;
     last_collision_time_ = kNeverHit;
     last_contact_time_ = kNeverHit;

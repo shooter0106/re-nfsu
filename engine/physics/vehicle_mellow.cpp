@@ -377,6 +377,7 @@ void Vehicle::set_mover(Mover m) {
     body_.gravity = true;
     rest_state_ = 0;
     rest_timer_ = 0;
+    body_active_ = true;
     for (Wheel& w : w_) {
         w.x = w.x_rate = w.fx = w.fy = w.torque = w.avg_torque = w.slip = 0;
         w.locked = 0;

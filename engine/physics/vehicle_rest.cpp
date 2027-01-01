@@ -65,6 +65,7 @@ int Vehicle::rest_test() {
 // 0x47ac00: apply the rest state and return true when the caller must recompute auxiliaries without bump stops.
 bool Vehicle::rest_stabilize() {
     const int state = rest_test();
+    body_active_ = state != 2;  // [car+0x3c]+0x1d: 0x47ac00 clears it in state 2 only
     if (state == 0) {
         if (rigid::length(body_.vel) > kRestSlow) rest_timer_ = 0;
         body_.gravity = true;

@@ -279,6 +279,7 @@ float Vehicle::collide_with_train(const ConvexHull& hull, const Mat4& frame, Vec
 // vertices inside the other body. The impulse between two CarCollisionBody is the one above.
 bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
     if (impulse_out) *impulse_out = 0;
+    if (!a.body_active_ && !b.body_active_) return false;  // 0x420380 skips pairs of two inactive bodies
     const Vec3 apart = b.body_.pos - a.body_.pos;
     const float reach = a.hull_->radius + b.hull_->radius;
     if (dot(apart, apart) > reach * reach) return false;
