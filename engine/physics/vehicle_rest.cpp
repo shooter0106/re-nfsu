@@ -48,7 +48,7 @@ int Vehicle::rest_test() {
     }
     // 0x42aa70: wheels on the ground count as supported; without wheels a flat collision surface is needed.
     const bool supported = grounded || (mover_ == Mover::Full && reset_state_ == 2);
-    if (!supported && rest_state_ != 2) {
+    if (!supported) {
         rest_state_ = 0;
         return 0;
     }
