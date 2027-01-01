@@ -698,6 +698,7 @@ void Vehicle::body_switches() {
     const float limit = top_speed_limit_override_ >= 0 ? top_speed_limit_override_ : info_.top_speed_limit;
     body_.drag_coefficient = wheel_flags_ != 0 ? 60.0f : limit;
     body_.drag_boost = drag_boost_;
+    body_.drag_scale = effective_power_scale();  // 0x479160 before SetMassAndInertia
 }
 
 void Vehicle::frame_setup(float dt) {
@@ -760,9 +761,21 @@ void Vehicle::frame_setup(float dt) {
     if (power_scale_override_ != 0 && wheel_flags_ == 0) set_power_scale(power_scale_override_);
 }
 
+// CollisionBody+0x1c counts active contacts; they stay for 0.3 s without a new one (0x7000d8).
+bool Vehicle::in_body_contact() const {
+    return collision_contacts_ > 0 || double(time_) - last_contact_time_ < kContactHoldTime;
+}
+
+// PhysicsMover::ApplyPowerScale 0x479160 with [0x6ffe54] set (always in a race): car+0x404, times 0.4
+// (0x6cca20) while car+0x86c has a damaged wheel and the collision body has contacts. It goes to Engine+0xa0,
+// body+0x1e8, the aero speed scale and all four wheel grip scales.
+float Vehicle::effective_power_scale() const {
+    return power_scale_ * (wheel_flags_ != 0 && in_body_contact() ? 0.4f : 1.0f);
+}
+
 void Vehicle::set_power_scale(float s) {
     power_scale_ = s;
-    body_.drag_scale = s;  // body+0x1e8, written by PhysicsMover::ApplyPowerScale 0x479160
+    body_.drag_scale = effective_power_scale();  // body+0x1e8, written by PhysicsMover::ApplyPowerScale 0x479160
 }
 
 // Wheel::LaunchPulseAndShiftGrip 0x479640, je Bild am Ende der Radschleife von 0x4774a0. Spalte = Zeile der
@@ -1128,11 +1141,7 @@ float Vehicle::engine_torque_now() const {
     const dyn::UniformTable curve{9, e.idle_rpm, e.max_rpm, torque_curve_.data()};
     const dyn::UniformTable brake{3, e.idle_rpm, e.max_rpm, e.engine_brake.data()};
     const float thr = engine_.limiter_until == 0 ? engine_.throttle_scale * engine_.throttle : 0.0f;
-    float drive = curve(rpm) * power_scale_ * boost_power_;  // Engine+0xa0 = car+0x404
-    // 0x479160: with a wheel flag and an active collision contact the engine scale is 0.4.
-    const bool active_contact =
-        collision_contacts_ > 0 || double(time_) - last_contact_time_ < kContactHoldTime;
-    if (wheel_flags_ != 0 && active_contact) drive *= 0.4f;  // 0x6cca20
+    float drive = curve(rpm) * effective_power_scale() * boost_power_;  // Engine+0xa0 from 0x479160
     if (info_.torque_boost) drive *= kTorqueBoost;           // Engine+0x74 (0x46d014)
     drive *= thr;
     if (nitro_.start != 0) {
@@ -1339,7 +1348,8 @@ bool Vehicle::bottom_out_impulses() {
 // original splits the sum 0.4 / 0.41 and scales it with up.z. The slipstream (car+0x47c) only takes away drag.
 void Vehicle::aero_forces() {
     if (!aero_active_) return;                         // PhysicsMover+0x50+0x30 = car+0x38 == 0 or 2
-    const float s = length(body_.vel) / power_scale_;  // aero+8 = car+0x404
+    const float power = mover_ == Mover::Full ? effective_power_scale() : power_scale_;
+    const float s = length(body_.vel) / power;  // aero+8 from PhysicsMover::ApplyPowerScale 0x479160
     const float coast = 1.0f - throttle_;              // aero+0x10
     const bool grounded = float(wheels_on_ground_) * 0.25f >= kAeroGrounded;
     const float k = -(info_.drag * (1.0f - slipstream_) * s * (coast * (kCoastDrag - 1.0f) + 1.0f));
@@ -1627,7 +1637,7 @@ void Vehicle::tire_forces(Wheel& w) {
     const float s = std::sqrt(w.slip * w.slip + vy * vy);
     if (s != 0 && (vy != 0 || vx != 0)) {
         float mu = surface_grip(w.surface).slide * tire_of(w).sliding_friction * w.slide_scale * w.grip_scale *
-                   power_scale_ * boost_grip_;             // +0x17c
+                   effective_power_scale() * boost_grip_;  // wheel+0x17c
         if (!stability_control_) mu *= free_rear_grip(w);  // 0x58754f
         const float k = (1.0f / s) * mu * w.load;
         lock_test(w, std::fabs(vx) * (1.0f / std::sqrt(vx * vx + vy * vy)) * mu * w.load);
@@ -1661,7 +1671,7 @@ void Vehicle::tire_clamp(Wheel& w) {
     }
     const float f = std::sqrt(w.fx * w.fx + w.fy * w.fy);
     float limit = surface_grip(w.surface).grip * tire_of(w).static_friction * w.slide_scale * w.grip_scale *
-                  power_scale_ * w.load * boost_grip_;
+                  effective_power_scale() * w.load * boost_grip_;
     if (!stability_control_) limit *= free_rear_grip(w);  // 0x5878ae
     if (f <= limit || f <= kMinStep) {
         if (boost) w.fx /= kDriveBoost;

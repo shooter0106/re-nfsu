@@ -373,6 +373,8 @@ private:
     void settle();        // of the full physics: parts, bump stops and forces of a new state
     void refit_parts();   // the same with the physics the car has now
     [[nodiscard]] BodyPose pose() const;
+    [[nodiscard]] bool in_body_contact() const;
+    [[nodiscard]] float effective_power_scale() const;
     void take_road_contact(BodyPath& path, const RoadTouch& touch, uint32_t polygon, rigid::ContactMaterial material);
     void take_wall_contact(BodyPath& path, const RoadTouch& touch, uint32_t polygon);
     void frame_setup(float dt);
