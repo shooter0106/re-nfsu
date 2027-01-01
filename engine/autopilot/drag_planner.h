@@ -44,7 +44,6 @@ private:
     Plan plan_;
     int frame_ = 0;  // frames since the last decision
     bool shift_held_ = false;
-    bool nitro_held_ = false;
     mutable ProbeThreads probes_;  // the probe runs of best_of
 };
 

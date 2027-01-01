@@ -276,11 +276,12 @@ VehicleControls DragRace::race_pedals(size_t i, float dt) {
     if (c.blocked && v.forward_speed() > 15.0f) out.throttle = 0, out.brake = 1;  // own rule: no gap
     if (c.stopping) out.throttle = 0, out.brake = v.forward_speed() > kStanding ? 1.0f : 0.0f, v.stop_nitrous();
     c.nitro_wait += dt;
-    // As in the street race (race_simulation), not yet in first gear.
-    if (v.nitrous_left() > 0 && !v.nitrous_on() && v.wheels_on_ground() == 4 && v.gear() >= 2 &&
-        v.engine_heat() < kAiHeatLift && !c.blocked && !c.stopping && c.nitro_wait >= tuning_.nitro_wait(c.skill)) {
+    // As in the street race (race_simulation), not yet in first gear. Held while burning (0x431c0f).
+    const bool nitro_ready = v.nitrous_left() > 0 && v.wheels_on_ground() == 4 && v.gear() >= 2 &&
+                             v.engine_heat() < kAiHeatLift && !c.blocked && !c.stopping;
+    if (nitro_ready && (v.nitrous_on() || c.nitro_wait >= tuning_.nitro_wait(c.skill))) {
+        if (!v.nitrous_on()) c.nitro_wait = 0;
         out.nitrous = true;
-        c.nitro_wait = 0;
     }
     return out;
 }

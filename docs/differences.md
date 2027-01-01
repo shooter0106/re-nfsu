@@ -30,7 +30,6 @@ This page compares re-nfsu with the PC version of Speed.exe 1.4. The links lead 
 
 **Driving and racing**
 
-- [Nitrous](module-dynamics.md#offen) consumes a shot at ignition and keeps burning on release. With `0x7000e8` set, the original charges only for time held (`0x4654f0`, `0x431c99`, `0x465530`).
 - [Handbrake](module-dynamics.md#offen) has no timed hold near standstill (`0x461a6d` to `0x461ac8`).
 - [Wrong way](race/rennablauf.md) skips the first warning's check for fewer than four grounded wheels (`0x430f80`, `car+0x3cc`).
 - [Victory style points](module-garage/style-and-reputation.md#abweichungen) lack the second trigger when the race ends without crossing the finish line (`0x43c2ef`).

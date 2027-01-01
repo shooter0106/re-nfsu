@@ -493,8 +493,8 @@ VehicleControls follow_racing_line(const RacingLine& line, const Vehicle& car, i
     const float diff = std::max(8.0f, allowed) - speed;
     c.brake = diff < -1.0f ? std::clamp(-diff * 0.3f, 0.0f, 1.0f) : 0.0f;
     c.throttle = c.brake > 0 ? 0.0f : std::clamp(diff * 0.5f + 0.5f, 0.0f, 1.0f);
-    // Nitro auf Geraden (die Physik zündet einmal je Druck).
-    c.nitrous = pace >= 1.0f && car.nitrous_left() > 0 && !car.nitrous_on() && car.gear() >= 2 &&
+    // Nitro auf Geraden, solange gedrückt (0x431c0f, [0x7000e8] = 1).
+    c.nitrous = pace >= 1.0f && car.nitrous_left() > 0 && car.gear() >= 2 &&
                 car.wheels_on_ground() == 4 && std::fabs(c.steer) < 0.15f && diff > 8.0f;
     return c;
 }

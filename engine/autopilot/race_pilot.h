@@ -47,7 +47,6 @@ private:
     float stalled_for_ = 0;
     float respot_wait_ = 0;
     int respots_ = 0;
-    bool nitro_held_ = false;  // Straße: Nitrotaste im letzten Bild gedrückt
     // Drag
     std::unique_ptr<DragPlanner> drag_;
     float launch_gas_ = 0.3f;

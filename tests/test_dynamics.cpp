@@ -230,8 +230,8 @@ NFSU_TEST_DATA(dynamics_upgrades) {
 }
 
 NFSU_TEST_DATA(dynamics_nitrous) {
-    // GOLF Stufe 3: 6 s in 6 Schüssen, Stärke 0.5. Ein Druck zieht einen Schuss (1 s) ab und brennt den Rest (5 s),
-    // danach ist der Tank leer (0x4654f0, 0x465430, 0x465530). Mit Nitro ist das Auto nach 3 s schneller.
+    // GOLF Stufe 3: 6 s Tank, Stärke 0.5. Mit [0x7000e8] = 1 brennt Nitro nur, solange die Taste gedrückt ist; Loslassen
+    // ruft StopNitrous 0x465530 und der Rest bleibt für den nächsten Druck erhalten (0x4654f0, 0x465430).
     const CarInfo l3 = upgraded(find_car_info(cars(game_dir), "GOLF"), UpgradeSpec::all(3));
     FlatGround ground;
     VehicleControls c;
@@ -240,18 +240,23 @@ NFSU_TEST_DATA(dynamics_nitrous) {
     n.nitrous = true;
     Vehicle burn(l3, ground);
     for (int i = 0; i < 180; ++i) burn.step(c, kDt);
-    burn.step(n, kDt);
+    for (int i = 0; i < 120; ++i) burn.step(n, kDt);
     const bool lit = burn.nitrous_on();
-    float burned = 0;
-    for (int i = 0; i < 600 && burn.nitrous_on(); ++i) burn.step(c, kDt), burned += kDt;
-    check(lit && std::fabs(burned - 5.0f) < 0.05f && burn.nitrous_left() == 0 &&
+    const float held = burn.nitrous_left();
+    burn.step(c, kDt);
+    const bool stopped = !burn.nitrous_on();
+    const float rest = burn.nitrous_left();
+    check(lit && held > 3.5f && held < 4.5f && stopped && rest > 3.5f && rest < 4.5f &&
               std::fabs(burn.nitrous_total() - 6.0f) < 1e-3f,
-          fmt("Nitro brennt %.2f s, Rest %.2f s von %.1f s", burned, burn.nitrous_left(), burn.nitrous_total()));
+          fmt("Nitro nach 2 s halten: an %d, Rest %.2f s, nach Loslassen an %d, Rest %.2f s von %.1f", lit, held,
+              !stopped, rest, burn.nitrous_total()));
+    burn.step(n, kDt);
+    for (int i = 0; i < 600 && burn.nitrous_on(); ++i) burn.step(n, kDt);
+    check(!burn.nitrous_on() && burn.nitrous_left() == 0,
+          fmt("Nitrotank leer: %.2f s", burn.nitrous_left()));
     Vehicle a(l3, ground), b(l3, ground);
     for (int i = 0; i < 180; ++i) a.step(c, kDt), b.step(c, kDt);
-    a.step(n, kDt);
-    b.step(c, kDt);
-    for (int i = 0; i < 180; ++i) a.step(c, kDt), b.step(c, kDt);
+    for (int i = 0; i < 180; ++i) a.step(n, kDt), b.step(c, kDt);
     check(a.speed() > b.speed() + 1.0f,
           fmt("nach 3 s Nitro %.1f km/h, ohne %.1f km/h", a.speed() * 3.6f, b.speed() * 3.6f));
     // 0x46cff0: Zuschlag = Tabelle Engine+0x60 (Daten 0x6fff34, Leerlauf bis Schaltdrehzahl) mal Stärke, nicht die
@@ -259,7 +264,7 @@ NFSU_TEST_DATA(dynamics_nitrous) {
     Vehicle m(l3, ground);
     for (int i = 0; i < 180; ++i) m.step(c, kDt);
     m.step(n, kDt);
-    for (int i = 0; i < 600 && (m.shifting() || m.rpm() < 5000); ++i) m.step(c, kDt);
+    for (int i = 0; i < 600 && (m.shifting() || m.rpm() < 5000); ++i) m.step(n, kDt);
     const std::array<float, 9> torque = l3.effective_torque();
     const dyn::UniformTable curve{9, l3.engine.idle_rpm, l3.engine.max_rpm, torque.data()};
     const dyn::UniformTable boost{9, l3.engine.idle_rpm, l3.engine.redline_rpm, dyn::kNitroTorqueData};

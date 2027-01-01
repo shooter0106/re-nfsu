@@ -45,7 +45,7 @@ VehicleControls DragPlanner::controls(const Vehicle& car, const Pedals& pedals, 
         else if (gear >= 2 && car.rpm() < car.downshift_floor_rpm(gear))
             c.shift = -1;
     }
-    c.nitrous = pedals.nitrous && !brake && !hot && car.nitrous_left() > 0 && !car.nitrous_on() && gear >= 2 &&
+    c.nitrous = pedals.nitrous && !brake && !hot && car.nitrous_left() > 0 && gear >= 2 &&
                 car.wheels_on_ground() == 4;
     return c;
 }
@@ -138,8 +138,7 @@ ActionState DragPlanner::drive() {
     // Shifting and nitrous are keys: press once, then let go.
     shift_held_ = c.shift != 0 && !shift_held_;
     s.value[static_cast<size_t>(c.shift < 0 ? GameAction::ShiftDown : GameAction::ShiftUp)] = shift_held_ ? 1.0f : 0.0f;
-    nitro_held_ = c.nitrous && !nitro_held_;
-    s.value[static_cast<size_t>(GameAction::Nitrous)] = nitro_held_ ? 1.0f : 0.0f;
+    s.value[static_cast<size_t>(GameAction::Nitrous)] = c.nitrous ? 1.0f : 0.0f;
     return s;
 }
 

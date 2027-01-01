@@ -837,19 +837,20 @@ void Vehicle::launch_pulse(float dt) {
     }
 }
 
-// Nitro. Zünden (Taste, 0x431900 -> 0x465490 verfügbar: Rest > 0 und nicht am Brennen; 0x4654f0): Uhr merken und
-// einen Schuss vom Rest abziehen. Brennen, solange die Zeit seit dem Zünden den Rest nicht übersteigt (0x4286a0,
-// 0x465430); danach Stop 0x465530: Rest = ftol(max(Rest - Zeit, 0) * 4000 + 0.5), Schuss 0. Losgelassene Taste
-// stoppt nur mit dem Cheat [0x7000e8]. Aus dem Code gelesen heißt das: ein Druck brennt den ganzen Rest nach Abzug
-// eines Schusses (Wirkung im Spiel nicht nachgeprüft).
+// Nitro. Zünden (0x4654f0 with 0x465490: Rest > 0 und nicht am Brennen; [0x7000e8] = 1): Uhr merken, +0x3b4 =
+// Rest. Brennen, solange die Taste gehalten wird und die Zeit seit dem Zünden den Rest nicht übersteigt (0x465430);
+// Loslassen oder leer ruft Stop 0x465530: Rest = ftol(max(Rest - Zeit, 0) * 4000 + 0.5), Schuss 0, Uhr 0. Damit
+// verbraucht ein Druck nur die gehaltene Zeit und der Rest bleibt für den nächsten Druck erhalten.
 void Vehicle::nitrous_update(bool press) {
+    if (nitro_.start != 0) {
+        const float elapsed = float(ticks() - nitro_.start) * kNitroTick;
+        if (elapsed > float(nitro_.remaining) * kNitroTick) nitrous_stop();
+        else if (!press) nitrous_stop();
+    }
     if (press && nitro_.start == 0 && nitro_.remaining > 0) {
         nitro_.start = (std::max)(ticks(), int64_t(1));
-        nitro_.remaining -= nitro_.per_shot;
+        nitro_.per_shot = nitro_.remaining;  // [0x7000e8] != 0: kein Abzug beim Zünden
     }
-    if (nitro_.start == 0) return;
-    const float elapsed = float(ticks() - nitro_.start) * kNitroTick;
-    if (elapsed > float(nitro_.remaining) * kNitroTick) nitrous_stop();
 }
 
 void Vehicle::nitrous_stop() {

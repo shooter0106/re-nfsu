@@ -143,8 +143,7 @@ ActionState RacePilot::drive_road(RoadPlanner& road, float dt) {
     const Vehicle& car = *sim_.racer(0).vehicle;
     if (too_fast_for_crest(sim_, car)) c.throttle = 0, c.brake = 1, c.nitrous = false;
     ActionState s = pad(c);
-    nitro_held_ = c.nitrous && !nitro_held_;  // Taste: einmal drücken, dann loslassen
-    set(s, GameAction::Nitrous, nitro_held_);
+    set(s, GameAction::Nitrous, c.nitrous);
     return s;
 }
 

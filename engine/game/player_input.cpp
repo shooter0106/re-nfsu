@@ -129,7 +129,7 @@ VehicleControls PlayerInput::controls() const {
         c.shift = 1;
     else if (pressed(GameAction::ShiftDown))
         c.shift = -1;
-    c.nitrous = pressed(GameAction::Nitrous);
+    c.nitrous = held(GameAction::Nitrous);
     return c;
 }
 

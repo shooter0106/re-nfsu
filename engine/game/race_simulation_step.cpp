@@ -134,8 +134,10 @@ void RaceSimulation::add_ai_nitrous(SimRacer& r, VehicleControls& c, float step)
     r.nitro_wait += step;
     const Vehicle& v = *r.vehicle;
     const bool ready = v.wheels_on_ground() == 4 && v.gear() >= 2;
-    if (v.nitrous_left() > 0 && !v.nitrous_on() && (ready || r.ai->wants_nitrous()) &&
-        r.nitro_wait >= ai_tuning_.nitro_wait(r.skill)) {
+    if (v.nitrous_on())
+        c.nitrous = true;  // held while burning (0x431c0f)
+    else if (v.nitrous_left() > 0 && (ready || r.ai->wants_nitrous()) &&
+             r.nitro_wait >= ai_tuning_.nitro_wait(r.skill)) {
         c.nitrous = true;
         r.nitro_wait = 0;
     }

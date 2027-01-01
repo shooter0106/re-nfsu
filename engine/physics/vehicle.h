@@ -187,7 +187,11 @@ public:
     // Nitro (CarState+0x3b0..+0x3bc, Ticks zu 4000 je s): brennt gerade bzw. Vorrat und Rest in Sekunden.
     bool nitrous_on() const { return nitro_.start != 0; }
     float nitrous_total() const { return float(nitro_.total) * kNitroTick; }
-    float nitrous_left() const { return float(nitro_.remaining) * kNitroTick; }
+    float nitrous_left() const {  // live rest: 0x449f80 takes the burn time off the stored rest
+        float left = float(nitro_.remaining) * kNitroTick;
+        if (nitro_.start != 0) left -= float(ticks() - nitro_.start) * kNitroTick;
+        return left > 0 ? left : 0.0f;
+    }
     void stop_nitrous() {  // CarState::StopNitrous 0x465530 (die KI im Drag bei heißem Motor)
         if (nitro_.start != 0) nitrous_stop();
     }
