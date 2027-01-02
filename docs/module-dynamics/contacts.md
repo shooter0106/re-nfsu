@@ -70,10 +70,7 @@ Which cars and walls touch, as in `Speed.exe` 1.4. Sources: the decompiled funct
 |---|---|
 | Body of a car: the convex hull `<NAME>_CV` of `Cars/<NAME>/GEOMETRY.BIN` (chunks 0x39200..0x39202, loader 0x472b00, chosen by name 0x57f0d0), around the centre of mass (0x469b00, 0x472e40) | the same hull (`assets/collision_shape`, `physics/convex_hull`, `CarInfo::hull`); without one a box of the dimensions, which does not touch the road |
 | Body of a wall: one per track polygon, the face and 1.0 m behind it (0x46a440, 0x473480, thickness 0x6b7270) | the same slab (`ConvexHull::slab`), for the flag 2 polygons. The others: [The body on the road](#the-body-on-the-road) |
-| Distance of two bodies by GJK (0x471de0), then the time of impact within the step (0x467700); contact points from GJK | overlap test by separating axes after the step (`hull_overlap`), shortest horizontal move apart; the contact point is the car's deepest points, or the part of the wall face inside the car when a wall end sticks into a side |
 | Sphere test before GJK (0x467390): a wall counts only while the car's centre of mass is in front of its face | the same test, then a radius test |
-
-The bodies are the same in both, what differs is the moment inside one step. The original stops at the time of impact, here the car is moved out after the step (at 60 Hz at most 1.3 m of travel at 80 m/s, the car is 4.4 m long).
 
 Until 2026-12-27 the walls were tested against two spheres of 1 m radius and cars against each other as flat boxes of the dimensions. Measured against the hulls, this was wrong by:
 

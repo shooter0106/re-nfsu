@@ -37,6 +37,7 @@
 #include "game/train.h"
 #include "physics/car_info.h"
 #include "physics/track_collision.h"
+#include "physics/contact_world.h"
 #include "physics/vehicle.h"
 
 namespace nfsu {
@@ -250,6 +251,7 @@ private:
     std::array<std::unique_ptr<DriftScoring>, kMaxHumans> drift_;
     std::unique_ptr<DragRace> drag_;
     std::unique_ptr<Traffic> traffic_;         // nach race_ und collision_: hält Referenzen darauf
+    ContactWorld contact_world_;               // CollisionBodyWitness list 0x779be0
     std::vector<RoadRacer> rivals_;            // one entry per racer, for the opponents' actions
     std::vector<RoadObstacle> obstacles_;      // der Verkehr, wie ihn die Gegner sehen
     std::vector<ObstacleForecast> forecasts_;  // drag races: the same with the next seconds

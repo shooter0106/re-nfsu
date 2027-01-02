@@ -24,6 +24,7 @@
 #include "game/route.h"
 #include "game/traffic_junctions.h"
 #include "physics/car_info.h"
+#include "physics/contact_world.h"
 #include "physics/track_collision.h"
 #include "physics/vehicle.h"
 
@@ -116,6 +117,8 @@ public:
     // Rennauto gegen den Verkehr (Vehicle::collide). Getroffene Autos fahren danach mit Fahrphysik. impulse: größter
     // Stoßbetrag.
     bool collide(Vehicle& racer, HitBy by, float* impulse = nullptr);
+    // Shared witness list of the race; without one traffic keeps its own.
+    void set_contacts(ContactWorld* contacts) { witness_world_ = contacts ? contacts : &own_witness_world_; }
     // The cars against the train. They do not see it: no entry in their list of neighbours (0x57a910), and nobody asks
     // the closed link for them (docs/module-train.md, "Traffic cars"). Largest impulse, 0 without contact.
     float collide(const Train& train);
@@ -231,6 +234,8 @@ private:
     int teleports_ = 0;
     int hits_ = 0;
     int wall_contacts_ = 0;
+    ContactWorld* witness_world_ = nullptr;
+    ContactWorld own_witness_world_;
 };
 
 }  // namespace nfsu

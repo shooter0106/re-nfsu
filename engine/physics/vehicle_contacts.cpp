@@ -4,6 +4,7 @@
 #include <cmath>
 #include <vector>
 
+#include "physics/hull_gap.h"
 #include "physics/rigid_body.h"
 #include "physics/vehicle.h"
 
@@ -275,8 +276,39 @@ float Vehicle::collide_with_train(const ConvexHull& hull, const Mat4& frame, Vec
     return resolve_contact(away, push.depth, &point, train);
 }
 
-// Car against car: the hulls of both (hull_overlap), each moved half the way apart, contact point = mean of the
-// vertices inside the other body. The impulse between two CarCollisionBody is the one above.
+// Car against car after both bodies moved their whole step. The original finds the time of impact inside the step
+// (0x467700) and moves the pair back there before Contact::ResolveImpulse. Here the same is done with the hull gap:
+// halving of the step when the hulls were apart at the start, then impulse and the rest of the step for both cars.
+namespace {
+
+Vec3 pose_turn(const BodyPose& p, Vec3 v) {
+    return p.axis[0] * v.x + p.axis[1] * v.y + p.axis[2] * v.z;
+}
+
+Vec3 pose_local(const BodyPose& p, Vec3 v) {
+    return {dot(v, p.axis[0]), dot(v, p.axis[1]), dot(v, p.axis[2])};
+}
+
+float cars_gap(const Vehicle& a, const Vehicle& b, const BodyPose& pa, const BodyPose& pb) {
+    std::vector<Vec3> ap, bp;
+    ap.reserve(a.hull().points.size());
+    bp.reserve(b.hull().points.size());
+    for (const Vec3& p : a.hull().points) ap.push_back(pose_turn(pa, p));
+    const Vec3 offset = pb.position - pa.position;
+    for (const Vec3& p : b.hull().points) bp.push_back(pose_turn(pb, p) + offset);
+    return hull_gap(ap, bp).distance;
+}
+
+bool overlap_at(const Vehicle& a, const Vehicle& b, const BodyPose& pa, const BodyPose& pb, HullPush& push) {
+    const Vec3 off = pb.position - pa.position;
+    Vec3 axes[3];
+    for (int k = 0; k < 3; ++k) axes[k] = pose_local(pa, pb.axis[k]);
+    const ConvexHull other = b.hull().placed(axes, pose_local(pa, off));
+    return hull_overlap(a.hull(), other, pose_local(pa, {0, 0, 1}), push);
+}
+
+}  // namespace
+
 bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
     if (impulse_out) *impulse_out = 0;
     if (!a.body_active_ && !b.body_active_) return false;  // 0x420380 skips pairs of two inactive bodies
@@ -291,30 +323,117 @@ bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
         if (was_paired) clear_pair();
         return false;
     }
-    // b seen from a's body axes
-    const Vec3 axes[3] = {a.to_body(b.body_.axis[0]), a.to_body(b.body_.axis[1]), a.to_body(b.body_.axis[2])};
-    const ConvexHull other = b.hull_->placed(axes, a.to_body(apart));
-    HullPush push;
-    if (!hull_overlap(*a.hull_, other, a.to_body({0, 0, 1}), push)) {
-        if (was_paired) clear_pair();
-        return false;
+
+    Vec3 n, ra, rb, point;
+    bool use_touch = false;
+    float back = 0;
+    BodyPath path_a, path_b;
+    if (a.step_dt_ > 0 && b.step_dt_ > 0 && std::fabs(a.step_dt_ - b.step_dt_) < 1e-4f) {
+        const float dt = a.step_dt_;
+        path_a = BodyPath{a.step_start_, a.pose(), dt};
+        path_b = BodyPath{b.step_start_, b.pose(), dt};
+        const BodyPose end_a = path_a.end, end_b = path_b.end;
+        if (cars_gap(a, b, end_a, end_b) <= 0.0001f) {
+            const BodyPose start_a = path_a.start, start_b = path_b.start;
+            const bool came_in = cars_gap(a, b, start_a, start_b) > 0.0001f;
+            float inside = 0;
+            if (came_in) {
+                float apart_t = dt;
+                for (int k = 0; k < 8; ++k) {
+                    const float mid = (apart_t - inside) * 0.5f + inside;
+                    const float gap = cars_gap(a, b, path_a.before_end(mid), path_b.before_end(mid));
+                    if (gap <= 0.0001f)
+                        inside = mid;
+                    else
+                        apart_t = mid;
+                }
+            }
+            back = inside;
+            BodyPose pa = path_a.before_end(back), pb = path_b.before_end(back);
+            HullPush push;
+            const bool overlapping = overlap_at(a, b, pa, pb, push);
+            if (overlapping) {
+                // pa.axis are world axes; push.dir is in their coordinates.
+                const Vec3 world_push = pa.axis[0] * push.dir.x + pa.axis[1] * push.dir.y + pa.axis[2] * push.dir.z;
+                Vec3 flat{world_push.x, world_push.y, 0};
+                if (length(flat) > 0.1f) {
+                    n = normalize(flat);
+                    const BodyPose ref = pa;
+                    Vec3 local_point{0, 0, 0};
+                    const Vec3 off = pb.position - pa.position;
+                    Vec3 axes[3];
+                    for (int k = 0; k < 3; ++k) axes[k] = pose_local(ref, pb.axis[k]);
+                    const ConvexHull other = b.hull().placed(axes, pose_local(ref, off));
+                    local_point = contact_point(*a.hull_, other, push.dir);
+                    point = pa.position + pose_turn(pa, local_point);
+                    // rewind both bodies to the moment of the touch, as 0x46b5e0 does for one body.
+                    a.body_.pos = pa.position + n * (push.depth * 0.5f);
+                    b.body_.pos = pb.position - n * (push.depth * 0.5f);
+                    for (int k = 0; k < 3; ++k) a.body_.axis[k] = pa.axis[k], b.body_.axis[k] = pb.axis[k];
+                    rigid::make_square(a.body_.axis);
+                    rigid::make_square(b.body_.axis);
+                    a.body_.momentum = pa.velocity * a.body_.mass;
+                    b.body_.momentum = pb.velocity * b.body_.mass;
+                    a.refit_parts();
+                    b.refit_parts();
+                    ra = point - a.body_.pos;
+                    rb = point - b.body_.pos;
+                    use_touch = true;
+                }
+            }
+            if (!use_touch) {
+                // They only touch within the small gap tolerance; use the GJK closest points of the contact pose.
+                std::vector<Vec3> ap, bp;
+                for (const Vec3& p : a.hull().points) ap.push_back(pose_turn(pa, p));
+                const Vec3 off = pb.position - pa.position;
+                for (const Vec3& p : b.hull().points) bp.push_back(pose_turn(pb, p) + off);
+                const HullGap gap = hull_gap(ap, bp);
+                Vec3 dir = gap.on_a - gap.on_b;
+                dir.z = 0;
+                if (length(dir) > 0.1f) {
+                    n = normalize(dir);
+                    point = pa.position + (gap.on_a + gap.on_b) * 0.5f;
+                    a.body_.pos = pa.position;
+                    b.body_.pos = pb.position;
+                    for (int k = 0; k < 3; ++k) a.body_.axis[k] = pa.axis[k], b.body_.axis[k] = pb.axis[k];
+                    rigid::make_square(a.body_.axis);
+                    rigid::make_square(b.body_.axis);
+                    a.body_.momentum = pa.velocity * a.body_.mass;
+                    b.body_.momentum = pb.velocity * b.body_.mass;
+                    a.refit_parts();
+                    b.refit_parts();
+                    ra = point - a.body_.pos;
+                    rb = point - b.body_.pos;
+                    use_touch = true;
+                }
+            }
+        }
     }
-    Vec3 n;
-    a.to_world(push.dir, n);  // from b to a
-    n.z = 0;
-    n = normalize(n);
+    if (!use_touch) {
+        // Fallback for direct calls without a recorded step (unit tests, resets): the old after-step overlap.
+        // b seen from a's body axes
+        const Vec3 axes[3] = {a.to_body(b.body_.axis[0]), a.to_body(b.body_.axis[1]), a.to_body(b.body_.axis[2])};
+        const ConvexHull other = b.hull().placed(axes, a.to_body(apart));
+        HullPush push;
+        if (!hull_overlap(*a.hull_, other, a.to_body({0, 0, 1}), push)) {
+            if (was_paired) clear_pair();
+            return false;
+        }
+        a.to_world(push.dir, n);  // from b to a
+        n.z = 0;
+        n = normalize(n);
+        a.to_world(contact_point(*a.hull_, other, push.dir), point);
+        point = point + a.body_.pos;
+        a.shift_horizontal(n * (push.depth * 0.5f));
+        b.shift_horizontal(n * (-push.depth * 0.5f));
+        ra = point - a.body_.pos;
+        rb = point - b.body_.pos;
+    }
 
     a.last_collision_time_ = double(a.time_);
     b.last_collision_time_ = double(b.time_);
     a.note_contact();  // [car+0x3c]+0x1c
     b.note_contact();
-    Vec3 point;
-    a.to_world(contact_point(*a.hull_, other, push.dir), point);
-    point = point + a.body_.pos;
-
-    a.shift_horizontal(n * (push.depth * 0.5f));
-    b.shift_horizontal(n * (-push.depth * 0.5f));
-    const Vec3 ra = point - a.body_.pos, rb = point - b.body_.pos;
     a.note_end_touch(ra);
     b.note_end_touch(rb);
     const Vec3 vrel = (a.body_.vel + cross(a.body_.omega, ra)) - (b.body_.vel + cross(b.body_.omega, rb));
@@ -346,9 +465,12 @@ bool Vehicle::collide(Vehicle& a, Vehicle& b, float* impulse_out) {
         a.apply_collision_impulse(crash_arm ? a.crash_arm(ra) : ra, impulse);
         b.apply_collision_impulse(crash_arm ? b.crash_arm(rb) : rb, impulse * -1.0f);
     }
+    if (use_touch && back > 0) {
+        a.move(back);
+        b.move(back);
+    }
     a.refresh_state();
     b.refresh_state();
     return true;
 }
-
 }  // namespace nfsu

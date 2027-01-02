@@ -278,6 +278,7 @@ void RaceSimulation::start_traffic(const ChunkFile& globalb, const RaceSetup& se
     for (TrafficRacer& r : start) r.route_distance = race_->route().project(r.position).distance;
     traffic_ = std::make_unique<Traffic>(roads_, track_.zones, info_, race_->route(), *collision_,
                                          traffic_kinds(load_car_types(globalb), setup.track_id), car_infos_, t, start);
+    traffic_->set_contacts(&contact_world_);
     // The own opponents give way to it (road: ground near the height of the car, no wall).
     for (const SimRacer& r : racers_)
         if (r.ai) r.ai->set_obstacles(&obstacles_, ai_road_probe(*collision_));

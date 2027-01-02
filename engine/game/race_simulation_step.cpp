@@ -51,6 +51,7 @@ void RaceSimulation::physics_step(bool running) {
     if (train_) step_train(*train_, running);
     if (plane_) step_plane(*plane_);
     step_props();
+    contact_world_.end_frame(double(clock_) + step);
     collect_body_contacts();
     for (SimRacer& r : racers_) {
         const EndTouches touched = r.vehicle->take_end_touches();
@@ -150,7 +151,8 @@ void RaceSimulation::collide_cars(bool running) {
         for (size_t k = i + 1; k < racers_.size(); ++k) {
             // Opponents out of the race touch nobody any more (a guess, they are only a blinking picture then).
             float j = 0;
-            if (out_of_race(i) || out_of_race(k) || !Vehicle::collide(*racers_[i].vehicle, *racers_[k].vehicle, &j))
+            if (out_of_race(i) || out_of_race(k) ||
+                !contact_world_.collide(*racers_[i].vehicle, *racers_[k].vehicle, &j))
                 continue;
             car_contact(i, k, j, running);
         }

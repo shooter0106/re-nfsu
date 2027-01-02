@@ -125,7 +125,6 @@ This page compares re-nfsu with the PC version of Speed.exe 1.4. The links lead 
 - [Ground lookup](module-collision.md) returns the highest surface below the limit. The original takes the first qualifying hit in cache order.
 - [Collision geometry](module-collision.md) is decoded up front. Point queries use one cell, duplicate polygons are sorted out and sweeps need no 30 m subdivision.
 - [Ground queries](module-collision.md) separate the search up to 1 m above the point from the unrestricted height lookup and skip nearly vertical planes.
-- [Cars against cars](module-dynamics/contacts.md#contact-search) use separating axes and move apart after the step. The original uses GJK and stops at impact.
 - [Contact counts](module-dynamics.md) count resolved hits per step for reset state and timing. The original counts collision pairs.
 - [Fixed bodies](module-dynamics/contacts.md) include cars without a rigid body in the original. Every car here has a rigid body.
 - [Car hits on street props](module-street-props.md) are traced back along relative motion after the step.

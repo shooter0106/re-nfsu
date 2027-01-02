@@ -58,7 +58,10 @@ struct BodyTouch;
 // that opponents and hit traffic drive with (MellowMover, 0x4740d0, vehicle_mellow.cpp).
 enum class Mover : uint8_t { Full, Mellow };
 
+class ContactWorld;
+
 class Vehicle {
+    friend class ContactWorld;
 public:
     static constexpr float kSubstepTarget = 0.0044f;  // 0x6ffe14: n = int(dt / 0.0044) + 1 (0x4774a0)
 
@@ -95,6 +98,7 @@ public:
     bool wall_contact(const Vec3* corners, int count, Vec3 face_normal, WallContact& out) const;
     // Radius of the hull around the centre of mass.
     float hull_radius() const { return hull_->radius; }
+    [[nodiscard]] const ConvexHull& hull() const { return *hull_; }
     // What the car runs into: a track polygon or a street prop that holds like a wall.
     struct FixedBody {
         bool upright_wall = false;  // track polygon steeper than kWallNormalZ

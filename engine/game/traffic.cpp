@@ -95,6 +95,7 @@ Traffic::Traffic(RoadNetwork network, const std::vector<TrackZone>& zones, const
       random_(setup.seed),
       junctions_(network_),
       teleport_timer_(setup.street_rules ? kStreetPeriod : kTeleportPeriod) {
+    witness_world_ = &own_witness_world_;
     for (const TrackZone& z : zones)
         if (z.type == ZoneTrafficDensity) zones_.push_back(z);
     if (level_ == 0 || kinds_.empty() || network_.sections.empty()) return;
@@ -631,7 +632,7 @@ void Traffic::step(float dt, const std::vector<TrafficRacer>& racers, bool runni
                 flat_distance(cars_[i].vehicle->position(), other.vehicle->position()) > 7.0f ||
                 std::fabs(cars_[i].vehicle->position().z - other.vehicle->position().z) > 4.0f)
                 continue;
-            if (Vehicle::collide(*cars_[i].vehicle, *other.vehicle)) other.struck();
+            if (witness_world_->collide(*cars_[i].vehicle, *other.vehicle)) other.struck();
         }
     }
 }
@@ -662,7 +663,7 @@ bool Traffic::collide(Vehicle& racer, HitBy by, float* impulse) {
         const float reach = (racer.info().dimensions.x + car.vehicle->info().dimensions.x) * 0.5f + 1.0f;
         if (d.x * d.x + d.y * d.y > reach * reach || std::fabs(d.z) > 4.0f) continue;
         float j = 0;
-        if (!Vehicle::collide(racer, *car.vehicle, &j)) continue;
+        if (!witness_world_->collide(racer, *car.vehicle, &j)) continue;
         touched = true;
         if (impulse) *impulse = (std::max)(*impulse, j);
         if (car.state != TrafficState::Hit) ++hits_;

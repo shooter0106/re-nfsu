@@ -10,6 +10,7 @@
 #include "core/file.h"
 #include "game/race_simulation.h"
 #include "physics/car_info.h"
+#include "physics/contact_world.h"
 #include "physics/ground.h"
 #include "physics/vehicle.h"
 #include "scene/camera_jump.h"
@@ -172,6 +173,32 @@ NFSU_TEST_DATA(vehicle_collide_cars) {
               std::to_string(vf) + ")");
     check(!Vehicle::collide(back, front) || front.position().x - back.position().x > 4.0f,
           "collide: nach dem Auseinanderschieben keine Überlappung");
+}
+
+NFSU_TEST_DATA(vehicle_collide_witness_toi) {
+    // Two cars stepping into each other within one frame: the witness finds the time of impact, rewinds both,
+    // resolves the impulse and advances the rest of the step. The witness stays until its contact hold expires.
+    FlatGround flat(0);
+    const std::vector<CarInfo> infos = load_car_infos(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
+    const CarInfo& rx7 = find_car_info(infos, "RX7");
+    Vehicle a(rx7, flat), b(rx7, flat);
+    a.glide({0, 0, 0}, 0, 10.0f, true);
+    b.glide({rx7.dimensions.x + 0.1f, 0, 0}, 3.14159265f, 10.0f, true);
+    a.step({}, 0.02f);
+    b.step({}, 0.02f);
+    ContactWorld world;
+    float j = 0;
+    const bool hit = world.collide(a, b, &j);
+    const ContactWorld::Pair* pair = world.find(a, b);
+    check(hit && j > 0 && pair && pair->touching && world.size() == 1,
+          "witness pair: hit " + std::to_string(hit) + ", impulse " + std::to_string(j) + ", pairs " +
+              std::to_string(world.size()));
+    const float va = a.velocity().x, vb = b.velocity().x;
+    check(va < 3.0f && vb > -3.0f, "TOI impulse slowed both: " + std::to_string(va) + ", " + std::to_string(vb));
+    world.end_frame(10.0);
+    check(pair->touching == false, "contact hold expires after 0.3 s");
+    world.clear();
+    check(world.size() == 0, "witness list clears");
 }
 
 NFSU_TEST_DATA(vehicle_crash_camera) {
