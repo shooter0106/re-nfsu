@@ -32,8 +32,8 @@ struct PoseInput {
 
 Vec3 to_vec(const std::array<float, 3>& a) { return {a[0], a[1], a[2]}; }
 
-const CarInfo& golf(const std::string& game_dir) {
-    static const std::vector<CarInfo> loaded =
+CarInfo golf(const std::string& game_dir) {
+    const std::vector<CarInfo> loaded =
         load_car_infos(ChunkFile::load(path_join(game_dir, "Global/GLOBALB.BUN")));
     return find_car_info(loaded, "GOLF");
 }
