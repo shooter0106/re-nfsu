@@ -4,6 +4,7 @@
 // A pair stays while the two bodies touch or within the contact hold, and remembers its crash mark.
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 #include "core/math.h"
@@ -13,6 +14,7 @@ namespace nfsu {
 class Vehicle;
 class PropBody;
 class Train;
+class TrackCollision;
 
 enum class ContactBodyKind : uint8_t { Vehicle, Prop, TrackPolygon, Train };
 
@@ -42,6 +44,10 @@ public:
 
     // Tests one car pair, creates or updates its witness and resolves the contact with Vehicle::collide.
     bool collide(Vehicle& a, Vehicle& b, float* impulse = nullptr);
+    // One global pass over the stepped racers: road/ceilings/walls and car-car contacts are taken earliest first
+    // with the shared contact budget. on_car_hit reports a resolved car pair.
+    void resolve_track_and_cars(const TrackCollision& collision, const std::vector<Vehicle*>& cars,
+                                const std::function<void(Vehicle&, Vehicle&, float)>& on_car_hit);
     // Marks a touch of any two bodies in the current frame.
     void mark_touch(const ContactBodyKey& a, const ContactBodyKey& b, bool crash = false);
     void mark_vehicle_touch(const Vehicle& v, const ContactBodyKey& other, bool crash = false);

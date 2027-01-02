@@ -381,6 +381,9 @@ private:
     [[nodiscard]] float effective_power_scale() const;
     void take_road_contact(BodyPath& path, const RoadTouch& touch, uint32_t polygon, rigid::ContactMaterial material);
     void take_wall_contact(BodyPath& path, const RoadTouch& touch, uint32_t polygon);
+    [[nodiscard]] static bool car_touch_time(const Vehicle& a, const BodyPath& pa, const Vehicle& b, const BodyPath& pb,
+                                             float& back);
+    static bool collide_paths(Vehicle& a, BodyPath& pa, Vehicle& b, BodyPath& pb, float* impulse_out);
     void frame_setup(float dt);
     void integrate(float h);
     void derivative_body(Vec3& dpos, Vec3 daxis[3], Vec3& dp, Vec3& dl, float& drest);

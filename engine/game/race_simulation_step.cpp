@@ -1,5 +1,6 @@
 // One physics step of the race: the controls of every racer, its step, the walls and car against car.
 #include <algorithm>
+#include <vector>
 
 #include "game/race_simulation.h"
 
@@ -46,8 +47,37 @@ void RaceSimulation::physics_step(bool running) {
     if (train_ && drag_) train_->forecast(forecasts_);
     update_rivals();
     contact_world_.begin_frame(double(clock_) + step);
-    for (size_t i = 0; i < racers_.size(); ++i) step_racer(i, running, step);
-    collide_cars(running);
+    std::vector<size_t> stepped;
+    std::vector<Vehicle*> stepped_vehicles;
+    for (size_t i = 0; i < racers_.size(); ++i)
+        if (step_racer(i, running, step)) {
+            stepped.push_back(i);
+            if (!out_of_race(i)) stepped_vehicles.push_back(racers_[i].vehicle.get());
+        }
+    for (RoadRacer& r : rivals_) r.touches.clear();
+    if (collision_) {
+        contact_world_.resolve_track_and_cars(
+            *collision_, stepped_vehicles, [&](Vehicle& a, Vehicle& b, float j) {
+                size_t ia = racers_.size(), ib = racers_.size();
+                for (const size_t i : stepped) {
+                    if (racers_[i].vehicle.get() == &a) ia = i;
+                    if (racers_[i].vehicle.get() == &b) ib = i;
+                }
+                if (ia == racers_.size() || ib == racers_.size() || out_of_race(ia) || out_of_race(ib)) return;
+                car_contact(ia, ib, j, running);
+            });
+    }
+    for (const size_t i : stepped) {
+        SimRacer& r = racers_[i];
+        wall_contacts_ += r.vehicle->wall_contacts();
+        const float wall = r.vehicle->wall_impulse();
+        if (human(i) && wall > step_impact_[i]) step_impact_[i] = wall, step_wall_[i] = true;
+        if (drag_) {
+            const bool racing = running && can_crash(i);
+            if (racing) drag_->impact(i, (std::max)(wall, r.vehicle->road_impulse()), CrashInto::Wall);
+            drag_->after_step(i, racing && !race_->racer(i).finished);
+        }
+    }
     if (traffic_) step_traffic(running);
     if (train_) step_train(*train_, running);
     if (plane_) step_plane(*plane_);
@@ -66,11 +96,11 @@ void RaceSimulation::physics_step(bool running) {
     step_impact_ = {};
 }
 
-void RaceSimulation::step_racer(size_t i, bool running, float step) {
+bool RaceSimulation::step_racer(size_t i, bool running, float step) {
     SimRacer& r = racers_[i];
     if (out_of_race(i)) {
         r.knocked_for += step;
-        if (r.knocked_for >= kKnockoutFade) return;  // gone: no driving physics any more
+        if (r.knocked_for >= kKnockoutFade) return false;  // gone: no driving physics any more
     }
     if (r.remote) r.remote->before_step(*r.vehicle, step);
     // Before the start PhysicsMover 0x477e09 holds every car by its impulse (Vehicle::set_pre_race); the player can
@@ -85,14 +115,7 @@ void RaceSimulation::step_racer(size_t i, bool running, float step) {
     choose_mover(i, running);
     r.vehicle->step(c, step);
     if (i == 0 && running) player_meters_ += state_of(0).speed() * step;
-    const float wall = resolve_walls(*r.vehicle);
-    if (human(i) && wall > step_impact_[i]) step_impact_[i] = wall, step_wall_[i] = true;
-    if (drag_) {
-        const bool racing = running && can_crash(i);
-        // 0x465d00: in drag it does not matter what the car ran into, the road counts as well.
-        if (racing) drag_->impact(i, (std::max)(wall, r.vehicle->road_impulse()), CrashInto::Wall);
-        drag_->after_step(i, racing && !race_->racer(i).finished);
-    }
+    return true;
 }
 
 // What racer i drives with in this step: the other game, the drag rules, the AI, the check driver or the player.

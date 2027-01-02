@@ -350,4 +350,101 @@ void Vehicle::meet_road(const TrackCollision& collision, ContactWorld* world) {
     if (taken > 0) refresh_state();
 }
 
+void ContactWorld::resolve_track_and_cars(const TrackCollision& collision, const std::vector<Vehicle*>& cars,
+                                          const std::function<void(Vehicle&, Vehicle&, float)>& on_car_hit) {
+    struct QueueCar {
+        Vehicle* v = nullptr;
+        BodyPath path;
+        std::vector<NearPolygon> near;
+        bool touched = false;
+        bool ground = true;
+    };
+    std::vector<QueueCar> queue;
+    queue.reserve(cars.size());
+    for (Vehicle* v : cars) {
+        if (!v) continue;
+        QueueCar q;
+        q.v = v;
+        v->road_impulse_ = 0;
+        v->wall_impulse_ = 0;
+        v->wall_contacts_ = 0;
+        q.path = BodyPath{v->step_start_, v->pose(), std::max(v->step_dt_, 0.0f)};
+        q.ground = v->info_.hull != nullptr;
+        const float moved = rigid::length(q.path.end.position - q.path.start.position);
+        q.near = near_polygons(collision, v->body_.pos, v->hull_->radius + moved, v->held_sides_, q.ground);
+        queue.push_back(std::move(q));
+    }
+
+    std::vector<uint8_t> pair_done(queue.size() * queue.size(), 0);
+    for (int step = 0; step < kContactsPerStep; ++step) {
+        enum class Kind { None, Track, Car };
+        Kind kind = Kind::None;
+        size_t ca = 0, cb = 0, cn = 0;
+        float best = -1.0f;
+        RoadTouch touch;
+        for (size_t i = 0; i < queue.size(); ++i) {
+            QueueCar& q = queue[i];
+            for (size_t k = 0; k < q.near.size(); ++k) {
+                NearPolygon& n = q.near[k];
+                if (n.contacts >= kContactsPerPolygon) continue;
+                const std::optional<RoadTouch> hit = n.wall ? find_wall_touch(*q.v->hull_, q.path, *n.polygon)
+                                                             : find_road_touch(*q.v->hull_, q.path, *n.polygon, n.side);
+                if (hit && hit->back > best) {
+                    kind = Kind::Track;
+                    ca = i;
+                    cn = k;
+                    best = hit->back;
+                    touch = *hit;
+                }
+            }
+        }
+        for (size_t i = 0; i < queue.size(); ++i) {
+            for (size_t k = i + 1; k < queue.size(); ++k) {
+                if (pair_done[i * queue.size() + k]) continue;
+                Vehicle& a = *queue[i].v, &b = *queue[k].v;
+                if (!a.body_active_ && !b.body_active_) continue;
+                float back = 0;
+                if (Vehicle::car_touch_time(a, queue[i].path, b, queue[k].path, back) && back > best) {
+                    kind = Kind::Car;
+                    ca = i;
+                    cb = k;
+                    best = back;
+                }
+            }
+        }
+        if (kind == Kind::None || !can_contact()) break;
+        if (kind == Kind::Track) {
+            QueueCar& q = queue[ca];
+            NearPolygon& n = q.near[cn];
+            ++n.contacts;
+            if (!take_contact()) break;
+            if (n.wall)
+                q.v->take_wall_contact(q.path, touch, n.index);
+            else
+                q.v->take_road_contact(q.path, touch, n.index,
+                                       n.polygon->is_ground() ? kRoadMaterial : kCeilingMaterial);
+            mark_vehicle_touch(*q.v, polygon_key(n.index), false);
+            q.touched = true;
+        } else {
+            QueueCar& qa = queue[ca];
+            QueueCar& qb = queue[cb];
+            if (!take_contact()) break;
+            pair_done[ca * queue.size() + cb] = 1;  // one witness contact per car pair and frame
+            float j = 0;
+            if (Vehicle::collide_paths(*qa.v, qa.path, *qb.v, qb.path, &j)) {
+                const bool crash = qa.v->crash_partner_ == qb.v || qb.v->crash_partner_ == qa.v;
+                mark_touch(vehicle_key(*qa.v), vehicle_key(*qb.v), crash);
+                qa.touched = qb.touched = true;
+                if (on_car_hit) on_car_hit(*qa.v, *qb.v, j);
+            }
+        }
+    }
+    for (QueueCar& q : queue) {
+        q.v->held_sides_.clear();
+        for (const NearPolygon& n : q.near)
+            if (!n.wall && n.side != PolygonSide::Unknown) q.v->held_sides_.push_back({n.index, n.side});
+        if (q.touched) q.v->refresh_state();
+    }
+}
+
 }  // namespace nfsu

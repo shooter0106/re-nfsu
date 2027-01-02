@@ -186,7 +186,7 @@ private:
 
     void physics_step(bool running);
     // Parts of physics_step.
-    void step_racer(size_t i, bool running, float step);
+    bool step_racer(size_t i, bool running, float step);
     VehicleControls racer_controls(size_t i, bool running, float step);
     void add_ai_nitrous(SimRacer& r, VehicleControls& c, float step);
     void collide_cars(bool running);
