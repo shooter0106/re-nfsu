@@ -96,6 +96,7 @@ RaceSimulation::RaceSimulation(const std::string& data_dir, const RaceSetup& set
     track_ = load_track_data(trackb);
     collision_ = std::make_unique<TrackCollision>(TrackCollision::load(trackb));
     props_ = std::make_unique<StreetProps>(load_street_props(trackb), *collision_, setup.street_props);
+    props_->set_contacts(&contact_world_);
     RaceConfig config = RaceConfig::for_track(info_, setup.laps, setup.reverse);
     config.knockout = setup.knockout;
     config.free_run = setup.free_run;
@@ -422,7 +423,7 @@ bool RaceSimulation::car_visible(size_t i) const {
 }
 
 float RaceSimulation::resolve_walls(Vehicle& v) {
-    return resolve_track_contacts(*collision_, v, contacts_, wall_contacts_);
+    return resolve_track_contacts(*collision_, v, contacts_, wall_contacts_, &contact_world_);
 }
 
 // RacerAI::UpdateRubberBand 0x44bd10, every 0.3 s for each opponent (table [521]), measured against the player

@@ -12,6 +12,8 @@
 
 namespace nfsu {
 
+class ContactWorld;
+
 // A car pushes against a prop, for the sound.
 struct PropHit {
     size_t car = 0;  // whoever calls collide numbers the cars
@@ -35,6 +37,7 @@ public:
     // After all cars. viewers: the players, far away props make room for new ones.
     void step(float dt, const std::vector<Vec3>& viewers);
 
+    void set_contacts(ContactWorld* world) { contacts_ = world; }
     std::vector<StreetPropPose> poses() const;
     // Boxes of all props a car can hit, for a driver who steers around them.
     std::vector<Box3> obstacles() const;
@@ -63,6 +66,7 @@ private:
     StreetPropData data_;
     const TrackCollision& collision_;
     StreetPropsMode mode_;
+    ContactWorld* contacts_ = nullptr;
     std::vector<Prop> props_;  // as data_.places
     size_t bodies_ = 0;
     int knocked_over_ = 0;

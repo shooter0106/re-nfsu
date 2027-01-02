@@ -1,5 +1,7 @@
 #include "game/street_props.h"
 
+#include "physics/contact_world.h"
+
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -66,6 +68,7 @@ std::vector<PropHit> StreetProps::collide(Vehicle& car, float dt) {
         const bool stood = prop.body->state() == PropState::Standing;
         PropContact contact;
         if (!car.collide(*prop.body, dt, &contact)) continue;
+        if (contacts_) contacts_->mark_vehicle_touch(car, ContactWorld::prop_key(*prop.body), false);
         if (contact.impulse > 0)
             hits.push_back({0, i, prop.type->smack_type, contact.point, contact.first_speed, car_speed});
         if (stood && prop.body->state() != PropState::Standing) ++knocked_over_;
@@ -98,7 +101,10 @@ void StreetProps::collide_with_others(size_t i, float dt) {
             if (!near_box(body.position(), body.hull().radius, at.box_min, at.box_max) || !wake(k)) continue;
             other.untouched = 0;
         }
-        if (body.collide(*other.body, dt) && stands && other.body->state() != PropState::Standing) ++knocked_over_;
+        if (body.collide(*other.body, dt)) {
+            if (contacts_) contacts_->mark_touch(ContactWorld::prop_key(body), ContactWorld::prop_key(*other.body));
+            if (stands && other.body->state() != PropState::Standing) ++knocked_over_;
+        }
     }
 }
 

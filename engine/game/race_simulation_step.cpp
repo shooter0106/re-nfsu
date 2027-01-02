@@ -45,6 +45,7 @@ void RaceSimulation::physics_step(bool running) {
     if (traffic_ && drag_) traffic_->forecast(forecasts_);
     if (train_ && drag_) train_->forecast(forecasts_);
     update_rivals();
+    contact_world_.begin_frame(double(clock_) + step);
     for (size_t i = 0; i < racers_.size(); ++i) step_racer(i, running, step);
     collide_cars(running);
     if (traffic_) step_traffic(running);

@@ -3,21 +3,31 @@
 #include <algorithm>
 #include <cmath>
 
+#include "physics/prop_body.h"
 #include "physics/vehicle.h"
 
 namespace nfsu {
 
-ContactWorld::Pair& ContactWorld::find_or_add(Vehicle* a, Vehicle* b) {
+ContactBodyKey ContactWorld::vehicle_key(const Vehicle& v) { return {ContactBodyKind::Vehicle, &v, 0}; }
+ContactBodyKey ContactWorld::prop_key(const PropBody& p) { return {ContactBodyKind::Prop, &p, 0}; }
+ContactBodyKey ContactWorld::polygon_key(uint32_t index) { return {ContactBodyKind::TrackPolygon, nullptr, index}; }
+ContactBodyKey ContactWorld::train_key(const Train& t) { return {ContactBodyKind::Train, &t, 0}; }
+
+ContactWorld::Pair& ContactWorld::find_or_add(const ContactBodyKey& a, const ContactBodyKey& b) {
     for (Pair& p : pairs_)
         if ((p.a == a && p.b == b) || (p.a == b && p.b == a)) return p;
     pairs_.push_back({a, b, false, false, -1.0e9});
     return pairs_.back();
 }
 
-const ContactWorld::Pair* ContactWorld::find(const Vehicle& a, const Vehicle& b) const {
+const ContactWorld::Pair* ContactWorld::find(const ContactBodyKey& a, const ContactBodyKey& b) const {
     for (const Pair& p : pairs_)
-        if ((p.a == &a && p.b == &b) || (p.a == &b && p.b == &a)) return &p;
+        if ((p.a == a && p.b == b) || (p.a == b && p.b == a)) return &p;
     return nullptr;
+}
+
+const ContactWorld::Pair* ContactWorld::find(const Vehicle& a, const Vehicle& b) const {
+    return find(vehicle_key(a), vehicle_key(b));
 }
 
 bool ContactWorld::touching(const Vehicle& a, const Vehicle& b) const {
@@ -25,8 +35,23 @@ bool ContactWorld::touching(const Vehicle& a, const Vehicle& b) const {
     return p && p->touching;
 }
 
+void ContactWorld::mark_touch(const ContactBodyKey& a, const ContactBodyKey& b, bool crash) {
+    Pair& p = find_or_add(a, b);
+    p.touching = true;
+    p.last_touch = now_;
+    if (crash) p.crash_mark = true;
+}
+
+void ContactWorld::mark_vehicle_touch(const Vehicle& v, const ContactBodyKey& other, bool crash) {
+    Pair& p = find_or_add(vehicle_key(v), other);
+    p.touching = true;
+    p.last_touch = double(v.time_);
+    if (crash) p.crash_mark = true;
+}
+
 bool ContactWorld::collide(Vehicle& a, Vehicle& b, float* impulse) {
-    Pair& p = find_or_add(&a, &b);
+    const ContactBodyKey ka = vehicle_key(a), kb = vehicle_key(b);
+    Pair& p = find_or_add(ka, kb);
     const double now = double(std::max(a.time_, b.time_));
     const bool hit = Vehicle::collide(a, b, impulse);
     if (hit) {

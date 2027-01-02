@@ -20,6 +20,8 @@
 
 namespace nfsu {
 
+class ContactWorld;
+
 struct LineSettings {
     float max_speed = 90.0f;     // m/s
     float lateral_accel = 9.0f;  // m/s², Kurvengeschwindigkeit
@@ -66,7 +68,7 @@ VehicleControls follow_racing_line(const RacingLine& line, const Vehicle& car, i
 // Contacts of a car's collision hull with the track, right after its step: the road first (Vehicle::meet_road), then
 // the flag 2 walls (docs/module-dynamics.md "Contact search"). Returns the hardest hit on a wall and counts those.
 float resolve_track_contacts(const TrackCollision& collision, Vehicle& car, std::vector<SphereContact>& scratch,
-                             int& contacts);
+                             int& contacts, ContactWorld* world = nullptr);
 
 // Test driver for time trials (-autodrive): searches the whole drive from where the car stands at the first call and
 // then plays the controls, one per physics step. Beam search with copies of the car, the real vehicle dynamics and the

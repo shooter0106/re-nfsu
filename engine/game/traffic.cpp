@@ -586,7 +586,7 @@ void Traffic::roll(TrafficCar& car, float dt) {
         c.handbrake = 1;
     car.mover.update(v, hit_mover_, dt);
     v.step(c, dt);
-    resolve_track_contacts(collision_, v, contacts_, wall_contacts_);
+    resolve_track_contacts(collision_, v, contacts_, wall_contacts_, witness_world_);
     car.speed = v.speed();
     car.still_for = car.speed < 0.3f ? car.still_for + dt : 0.0f;
     if (v.velocity().z < -kFallSpeed && v.wheels_on_ground() == 0) {
@@ -648,6 +648,7 @@ float Traffic::collide(const Train& train) {
         if (car.state == TrafficState::Parked) continue;
         const float impulse = train.collide(*car.vehicle);
         if (impulse <= 0) continue;
+        if (witness_world_) witness_world_->mark_vehicle_touch(*car.vehicle, ContactWorld::train_key(train), false);
         car.struck();
         most = (std::max)(most, impulse);
     }

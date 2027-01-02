@@ -432,9 +432,9 @@ RacingLine build_racing_line(const Route& route, const TrackCollision& collision
 }
 
 float resolve_track_contacts(const TrackCollision& collision, Vehicle& v, std::vector<SphereContact>& scratch,
-                             int& contacts) {
+                             int& contacts, ContactWorld* world) {
     (void)scratch;
-    v.meet_road(collision);
+    v.meet_road(collision, world);
     contacts += v.wall_contacts();
     return v.wall_impulse();
 }

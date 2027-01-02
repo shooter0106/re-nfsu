@@ -199,6 +199,19 @@ NFSU_TEST_DATA(vehicle_collide_witness_toi) {
     check(pair->touching == false, "contact hold expires after 0.3 s");
     world.clear();
     check(world.size() == 0, "witness list clears");
+
+    // The list also carries the non-car bodies: a track polygon witness and a prop witness.
+    ContactBodyKey car = ContactWorld::vehicle_key(a);
+    ContactBodyKey polygon = ContactWorld::polygon_key(42);
+    ContactBodyKey prop{ContactBodyKind::Prop, &b, 0};  // key only: never dereferenced
+    world.begin_frame(20.0);
+    world.mark_touch(car, polygon);
+    world.mark_touch(car, prop);
+    const ContactWorld::Pair* track_pair = world.find(car, polygon);
+    check(track_pair && track_pair->touching && world.find(car, prop) && world.size() == 2,
+          "track and prop pairs in the same list");
+    world.end_frame(20.31);
+    check(!world.find(car, polygon)->touching, "track contact hold expires");
 }
 
 NFSU_TEST_DATA(vehicle_crash_camera) {

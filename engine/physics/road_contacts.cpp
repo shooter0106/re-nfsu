@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <vector>
 
+#include "physics/contact_world.h"
 #include "physics/hull_gap.h"
 #include "physics/rigid_body.h"
 #include "physics/track_collision.h"
@@ -313,7 +314,7 @@ void Vehicle::take_wall_contact(BodyPath& path, const RoadTouch& touch, uint32_t
     path.end = pose();
 }
 
-void Vehicle::meet_road(const TrackCollision& collision) {
+void Vehicle::meet_road(const TrackCollision& collision, ContactWorld* world) {
     road_impulse_ = 0;
     wall_impulse_ = 0;
     wall_contacts_ = 0;
@@ -339,6 +340,7 @@ void Vehicle::meet_road(const TrackCollision& collision) {
         else
             take_road_contact(path, earliest, first->index,
                               first->polygon->is_ground() ? kRoadMaterial : kCeilingMaterial);
+        if (world) world->mark_vehicle_touch(*this, ContactWorld::polygon_key(first->index), false);
     }
     held_sides_.clear();
     for (const NearPolygon& n : near)

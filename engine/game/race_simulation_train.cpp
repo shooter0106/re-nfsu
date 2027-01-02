@@ -13,6 +13,7 @@ void RaceSimulation::step_train(Train& train, bool running) {
         if (out_of_race(i)) continue;
         const float hit = train.collide(*racers_[i].vehicle);
         if (hit <= 0) continue;
+        contact_world_.mark_vehicle_touch(*racers_[i].vehicle, ContactWorld::train_key(train), false);
         if (drag_ && running && can_crash(i)) drag_->impact(i, hit, CrashInto::Train);
         if (!human(i)) continue;
         player_impact_[i] = (std::max)(player_impact_[i], hit);

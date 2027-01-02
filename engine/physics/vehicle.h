@@ -117,7 +117,7 @@ public:
 
     // The body against the road and ceilings, right after step() and before anything else moves the car
     // (road_contacts.cpp).
-    void meet_road(const TrackCollision& collision);
+    void meet_road(const TrackCollision& collision, ContactWorld* contacts = nullptr);
     [[nodiscard]] float road_impulse() const { return road_impulse_; }  // the largest one of the last meet_road
     [[nodiscard]] float wall_impulse() const { return wall_impulse_; }  // same for flag 2 walls
     [[nodiscard]] int wall_contacts() const { return wall_contacts_; }  // wall polygons touched in the last meet_road
