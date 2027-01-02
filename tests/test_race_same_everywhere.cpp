@@ -87,11 +87,11 @@ struct Expected {
 void compare(const std::string& game_dir) {
     for (const Expected& e : {Expected{1102, false, 0, StreetPropsMode::Off, 0x8a486878u, 2, 250},
                               Expected{1102, true, 0, StreetPropsMode::Off, 0x88e7aaeeu, 2, 200},
-                              Expected{1102, false, 1, StreetPropsMode::Off, 0xc15232c8u, 3, 306},
+                              Expected{1102, false, 1, StreetPropsMode::Off, 0xd028d9abu, 3, 205},
                               Expected{1001, false, 1, StreetPropsMode::Off, 0x9fb64552u, 0, 446},
                               Expected{1102, false, 0, StreetPropsMode::Original, 0xff8d7867u, 2, 250},
                               Expected{1102, true, 0, StreetPropsMode::Original, 0x77232f6du, 1, 200},
-                              Expected{1102, false, 1, StreetPropsMode::Original, 0x2c29aa72u, 2, 305},
+                              Expected{1102, false, 1, StreetPropsMode::Original, 0xfb0da13au, 2, 211},
                               Expected{1001, false, 1, StreetPropsMode::Original, 0x2d963f36u, 0, 493}}) {
         RaceSetup setup;
         setup.track_id = e.track;

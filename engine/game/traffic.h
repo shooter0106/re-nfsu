@@ -113,7 +113,9 @@ public:
     Traffic& operator=(const Traffic&) = delete;
 
     // Ein Schritt. Vor dem Start (running = false) steht der Verkehr (PhysicsMover 0x477e09 hält jedes Auto).
-    void step(float dt, const std::vector<TrafficRacer>& racers, bool running);
+    void step(float dt, const std::vector<TrafficRacer>& racers, bool running, bool defer_contacts = false);
+    void hit_car(size_t i, bool player_by);
+    TrafficCar& mutable_car(size_t i) { return cars_.at(i); }
     // Rennauto gegen den Verkehr (Vehicle::collide). Getroffene Autos fahren danach mit Fahrphysik. impulse: größter
     // Stoßbetrag.
     bool collide(Vehicle& racer, HitBy by, float* impulse = nullptr);
@@ -208,7 +210,7 @@ private:
     void yield_at(TrafficCar& car, const JunctionApproach& ahead);
     void drive(size_t i, float dt);
     bool behind_end_node(const TrafficCar& car) const;
-    void roll(TrafficCar& car, float dt);
+    void roll(TrafficCar& car, float dt, bool defer_contacts = false);
 
     RoadNetwork network_;
     std::vector<TrackZone> zones_;  // Dichtezonen

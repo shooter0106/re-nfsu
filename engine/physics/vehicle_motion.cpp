@@ -60,6 +60,15 @@ void Vehicle::set_motion(const VehicleMotion& m) {
     set_pose(m.position, m.forward, m.left);
 }
 
+void Vehicle::set_kinematic_path(const VehicleMotion& start, float dt) {
+    step_start_.position = start.position;
+    step_start_.velocity = start.velocity;
+    step_start_.axis[0] = start.forward;
+    step_start_.axis[1] = start.left;
+    step_start_.axis[2] = cross(start.forward, start.left);
+    step_dt_ = dt;
+}
+
 void Vehicle::set_pose(Vec3 center_of_mass, Vec3 forward, Vec3 left) {
     body_.pos = center_of_mass;
     body_.axis[0] = forward;

@@ -214,6 +214,8 @@ public:
     void set_power_scale_override(float s) { power_scale_override_ = s; }
     // car+0x47c: share of the drag that a car in front takes away (physics/slipstream.h), stays until the next call.
     void set_slipstream(float share) { slipstream_ = share; }
+    // Kinematic step path for traffic that moved without Vehicle::step.
+    void set_kinematic_path(const struct VehicleMotion& start, float dt);
     // The human's car: only its driver (RealDriver, 0x460930 is called from 0x4616a0 alone) narrows the steering after
     // a body contact. AI and traffic steer without that.
     void set_human_driver(bool on) { human_driver_ = on; }

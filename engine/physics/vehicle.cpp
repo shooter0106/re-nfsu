@@ -510,6 +510,8 @@ void Vehicle::reset(Vec3 position, float heading, float speed) {
     aux_all();
     post_step();
     refresh_state();
+    step_start_ = pose();
+    step_dt_ = 0;
 }
 
 // ---------------------------------------------------------------------------------------------------------------

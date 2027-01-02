@@ -571,11 +571,13 @@ void Traffic::drive(size_t i, float dt) {
     car.past_end_node = car.past_end_node || behind_end_node(car);
     car.wheel_angle += car.speed * dt / kWheelRadius;
     car.route_distance = race_distance(car.path);
+    const VehicleMotion before = car.vehicle->motion();
     pose(car);
+    car.vehicle->set_kinematic_path(before, dt);
 }
 
 // Nach einem Treffer: ausrollen mit Vollbremse und Wandkontakt, im Stand ruht die Fahrphysik.
-void Traffic::roll(TrafficCar& car, float dt) {
+void Traffic::roll(TrafficCar& car, float dt, bool defer_contacts) {
     if (car.still_for > kSettle) return;
     Vehicle& v = *car.vehicle;
     VehicleControls c;
@@ -586,7 +588,7 @@ void Traffic::roll(TrafficCar& car, float dt) {
         c.handbrake = 1;
     car.mover.update(v, hit_mover_, dt);
     v.step(c, dt);
-    resolve_track_contacts(collision_, v, contacts_, wall_contacts_, witness_world_);
+    if (!defer_contacts) resolve_track_contacts(collision_, v, contacts_, wall_contacts_, witness_world_);
     car.speed = v.speed();
     car.still_for = car.speed < 0.3f ? car.still_for + dt : 0.0f;
     if (v.velocity().z < -kFallSpeed && v.wheels_on_ground() == 0) {
@@ -597,7 +599,7 @@ void Traffic::roll(TrafficCar& car, float dt) {
     car.route_distance = car.cursor.update(route_, v.position()).distance;
 }
 
-void Traffic::step(float dt, const std::vector<TrafficRacer>& racers, bool running) {
+void Traffic::step(float dt, const std::vector<TrafficRacer>& racers, bool running, bool defer_contacts) {
     if (cars_.empty() || racers.empty()) return;
     if (running) {
         // Own rule: nobody waits for a wreck or a car that is gone.
@@ -621,8 +623,9 @@ void Traffic::step(float dt, const std::vector<TrafficRacer>& racers, bool runni
         if (car.state == TrafficState::Driving && running)
             drive(i, dt);
         else if (car.state == TrafficState::Hit)
-            roll(car, dt);
+            roll(car, dt, defer_contacts);
     }
+    if (defer_contacts) return;
     // Getroffene Autos stoßen auch den übrigen Verkehr an.
     for (size_t i = 0; i < cars_.size(); ++i) {
         if (cars_[i].state != TrafficState::Hit || cars_[i].still_for > kSettle) continue;
@@ -640,6 +643,13 @@ void Traffic::step(float dt, const std::vector<TrafficRacer>& racers, bool runni
 void TrafficCar::struck() {
     state = TrafficState::Hit;
     still_for = 0;
+}
+
+void Traffic::hit_car(size_t i, bool player_by) {
+    TrafficCar& car = cars_.at(i);
+    if (car.state != TrafficState::Hit) ++hits_;
+    car.struck();
+    if (player_by) car.mover.full_for_a_while();
 }
 
 float Traffic::collide(const Train& train) {
