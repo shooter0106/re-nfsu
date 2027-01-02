@@ -298,14 +298,14 @@ void Vehicle::take_wall_contact(BodyPath& path, const RoadTouch& touch, uint32_t
             material.restitution *= 0.5f;
         const rigid::ContactMass mass{collision_term(r, touch.normal), collision_inv_mass()};
         const Vec3 impulse = rigid::contact_impulse(touch.normal, closing, mass, against_fixed(material));
-        Vec3 applied;
-        apply_fixed_impulse(r, impulse, &applied);
-        const float j = rigid::length(applied);
         BodyContact contact;
         contact.point = body_.pos + r;
         contact.velocity = body_.vel;
-        contact.impulse = j;
         contact.sliding = rigid::length(closing - touch.normal * approach);
+        Vec3 applied;
+        apply_fixed_impulse(r, impulse, &applied);
+        const float j = rigid::length(applied);
+        contact.impulse = j;
         contacts_.add(contact);
         if (touch.upright) wall_hit_.add(polygon + 1, j, ticks());
         wall_impulse_ = std::max(wall_impulse_, j);
