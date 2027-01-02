@@ -103,17 +103,23 @@ rigid::ContactMaterial Vehicle::against_fixed(rigid::ContactMaterial material) c
 // motion (x and y only), and the arm gets the shorter the faster the car is, so a wall hardly turns it at high speed.
 // The damage gets the short arm too (0x46a31e).
 // 0x46c26c has a softer brake up to 16 m/s, which the limit of 30 makes unreachable.
-Vec3 Vehicle::apply_fixed_impulse(Vec3 r, Vec3 impulse) {
+Vec3 Vehicle::fixed_impulse_arm(Vec3 r, Vec3 impulse, Vec3* applied) const {
     const float speed = length(body_.vel);
     if (body_.axis[2].z <= kUprightZ || speed <= kBrakeSpeed) {
-        apply_collision_impulse(r, impulse);
+        *applied = impulse;
         return r;
     }
     const float size = length(impulse);
     const float brake = -1.0f / speed * kBrakeImpulse;
-    const Vec3 braked = impulse + Vec3{body_.vel.x * brake, body_.vel.y * brake, 0};
-    const Vec3 arm = r * (size / (speed / kArmSpeed + size));
-    apply_collision_impulse(arm, braked);
+    *applied = impulse + Vec3{body_.vel.x * brake, body_.vel.y * brake, 0};
+    return r * (size / (speed / kArmSpeed + size));
+}
+
+Vec3 Vehicle::apply_fixed_impulse(Vec3 r, Vec3 impulse, Vec3* applied) {
+    Vec3 used;
+    const Vec3 arm = fixed_impulse_arm(r, impulse, &used);
+    if (applied) *applied = used;
+    apply_collision_impulse(arm, used);
     return arm;
 }
 
@@ -239,7 +245,9 @@ float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point, Fixe
         const ContactMaterial material = other.upright_wall ? wall_material(r, body_.axis[0]) : kCarMaterial;
         const Vec3 impulse =
             contact_impulse(n, vp, {collision_term(r, n), collision_inv_mass()}, against_fixed(material));
-        j = length(impulse);
+        Vec3 applied;
+        Vec3 arm = fixed_impulse_arm(r, impulse, &applied);
+        j = length(applied);
         BodyContact contact;
         contact.point = body_.pos + r;
         contact.velocity = body_.vel;
@@ -252,9 +260,9 @@ float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point, Fixe
         // 0x4663d0: a train crashes a car from the same impulse on as another car, in every kind of race.
         if (other.train && j >= kCrashImpulse && reset_state_ == 0) {
             reset_state_ = 1;
-            r = crash_arm(r);
+            arm = crash_arm(arm);
         }
-        apply_fixed_impulse(r, impulse);
+        apply_collision_impulse(arm, applied);
     }
     refresh_state();
     return j;

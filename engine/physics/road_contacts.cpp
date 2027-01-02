@@ -264,12 +264,13 @@ void Vehicle::take_road_contact(BodyPath& path, const RoadTouch& touch, uint32_t
         BodyContact contact;
         contact.point = touch.point;
         contact.velocity = body_.vel;
-        contact.impulse = rigid::length(impulse);
         contact.sliding = rigid::length(closing - touch.normal * approach);
         contact.road = RoadPolygonHit{polygon, normalize(impulse)};
+        Vec3 applied;
+        apply_fixed_impulse(r, impulse, &applied);
+        contact.impulse = rigid::length(applied);
         road_contacts_.add(contact);
         road_impulse_ = std::max(road_impulse_, contact.impulse);
-        apply_fixed_impulse(r, impulse);
     }
     refit_parts();
     path.start = pose();
@@ -297,7 +298,9 @@ void Vehicle::take_wall_contact(BodyPath& path, const RoadTouch& touch, uint32_t
             material.restitution *= 0.5f;
         const rigid::ContactMass mass{collision_term(r, touch.normal), collision_inv_mass()};
         const Vec3 impulse = rigid::contact_impulse(touch.normal, closing, mass, against_fixed(material));
-        const float j = rigid::length(impulse);
+        Vec3 applied;
+        apply_fixed_impulse(r, impulse, &applied);
+        const float j = rigid::length(applied);
         BodyContact contact;
         contact.point = body_.pos + r;
         contact.velocity = body_.vel;
@@ -307,7 +310,6 @@ void Vehicle::take_wall_contact(BodyPath& path, const RoadTouch& touch, uint32_t
         if (touch.upright) wall_hit_.add(polygon + 1, j, ticks());
         wall_impulse_ = std::max(wall_impulse_, j);
         ++wall_contacts_;
-        apply_fixed_impulse(r, impulse);
     }
     refit_parts();
     path.start = pose();
