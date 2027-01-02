@@ -10,8 +10,10 @@
 #include <cstdio>
 #include <vector>
 
+#include "physics/body_touch.h"
 #include "physics/contact_world.h"
 #include "physics/hull_gap.h"
+#include "physics/prop_body.h"
 #include "physics/rigid_body.h"
 #include "physics/track_collision.h"
 #include "physics/vehicle.h"
@@ -350,8 +352,98 @@ void Vehicle::meet_road(const TrackCollision& collision, ContactWorld* world) {
     if (taken > 0) refresh_state();
 }
 
-void ContactWorld::resolve_track_and_cars(const TrackCollision& collision, const std::vector<Vehicle*>& cars,
-                                          const std::function<void(Vehicle&, Vehicle&, float)>& on_car_hit) {
+namespace {
+
+struct QueueTouch {
+    float back = 0;  // s before the end of the current remaining path
+    Vec3 n;          // from b to a
+    Vec3 point;      // world at the touch
+    float depth = 0;
+};
+
+Vec3 posed_turn(const BodyPose& p, Vec3 v) {
+    return p.axis[0] * v.x + p.axis[1] * v.y + p.axis[2] * v.z;
+}
+
+Vec3 posed_local(const BodyPose& p, Vec3 v) {
+    return {dot(v, p.axis[0]), dot(v, p.axis[1]), dot(v, p.axis[2])};
+}
+
+void posed_points(const ConvexHull& hull, const BodyPose& pose, std::vector<Vec3>& out) {
+    out.clear();
+    out.reserve(hull.points.size());
+    for (const Vec3& p : hull.points) out.push_back(posed_turn(pose, p) + pose.position);
+}
+
+float posed_gap(const ConvexHull& ha, const BodyPose& pa, const ConvexHull& hb, const BodyPose& pb,
+                std::vector<Vec3>& apts, std::vector<Vec3>& bpts) {
+    posed_points(ha, pa, apts);
+    posed_points(hb, pb, bpts);
+    return hull_gap(apts, bpts).distance;
+}
+
+// Earliest touch of two convex bodies along their remaining step paths (0x467700, 0x468fe0).
+bool find_queue_touch(const ConvexHull& ha, const BodyPath& pa, const ConvexHull& hb, const BodyPath& pb,
+                      bool horizontal, QueueTouch& out) {
+    const float dur = std::min(pa.duration, pb.duration);
+    if (!(dur > 0)) return false;
+    const float moved = rigid::length(pa.end.position - pa.start.position) +
+                        rigid::length(pb.end.position - pb.start.position);
+    const Vec3 apart_end = pb.end.position - pa.end.position;
+    const float reach = ha.radius + hb.radius + moved + 0.05f;
+    if (dot(apart_end, apart_end) > reach * reach) return false;
+
+    std::vector<Vec3> apts, bpts;
+    if (posed_gap(ha, pa.end, hb, pb.end, apts, bpts) > 0.0001f) return false;
+    const bool came_in = posed_gap(ha, pa.before_end(dur), hb, pb.before_end(dur), apts, bpts) > 0.0001f;
+    float inside = 0;
+    if (came_in) {
+        float apart = dur;
+        for (int k = 0; k < 8; ++k) {
+            const float mid = (apart - inside) * 0.5f + inside;
+            if (posed_gap(ha, pa.before_end(mid), hb, pb.before_end(mid), apts, bpts) <= 0.0001f)
+                inside = mid;
+            else
+                apart = mid;
+        }
+    } else {
+        inside = dur;
+    }
+    out.back = inside;
+    const BodyPose ta = pa.before_end(inside), tb = pb.before_end(inside);
+    const Vec3 off = tb.position - ta.position;
+    Vec3 axes[3];
+    for (int k = 0; k < 3; ++k) axes[k] = posed_local(ta, tb.axis[k]);
+    const ConvexHull other = hb.placed(axes, posed_local(ta, off));
+    HullPush push;
+    const Vec3 up_local = horizontal ? posed_local(ta, Vec3{0, 0, 1}) : Vec3{};
+    if (hull_overlap(ha, other, up_local, push)) {
+        Vec3 n = posed_turn(ta, push.dir);
+        if (horizontal) n.z = 0;
+        if (rigid::length(n) <= 0.1f) return false;
+        out.n = normalize(n);
+        out.depth = push.depth;
+        out.point = ta.position + posed_turn(ta, contact_point(ha, other, push.dir));
+        return true;
+    }
+    posed_points(ha, ta, apts);
+    posed_points(hb, tb, bpts);
+    const HullGap gap = hull_gap(apts, bpts);
+    Vec3 dir = gap.on_a - gap.on_b;
+    if (horizontal) dir.z = 0;
+    if (rigid::length(dir) <= 0.1f) return false;
+    out.n = normalize(dir);
+    out.point = (gap.on_a + gap.on_b) * 0.5f;
+    out.depth = 0;
+    return true;
+}
+
+}  // namespace
+
+void ContactWorld::resolve_contacts(const TrackCollision& collision, const std::vector<Vehicle*>& cars,
+                                    const std::vector<PropBody*>& props,
+                                    const std::vector<TrainPartPath>& train_parts, float dt, const Train* train,
+                                    const ContactCallbacks& callbacks) {
     struct QueueCar {
         Vehicle* v = nullptr;
         BodyPath path;
@@ -374,15 +466,59 @@ void ContactWorld::resolve_track_and_cars(const TrackCollision& collision, const
         q.near = near_polygons(collision, v->body_.pos, v->hull_->radius + moved, v->held_sides_, q.ground);
         queue.push_back(std::move(q));
     }
+    std::vector<PropBody*> props_live;
+    for (PropBody* p : props)
+        if (p) props_live.push_back(p);
 
-    std::vector<uint8_t> pair_done(queue.size() * queue.size(), 0);
-    for (int step = 0; step < kContactsPerStep; ++step) {
-        enum class Kind { None, Track, Car };
+    const size_t nc = queue.size(), np = props_live.size(), nt = train_parts.size();
+    std::vector<uint8_t> car_car(nc * nc, 0), car_prop(nc * np, 0), prop_prop(np * np, 0), car_train(nc * nt, 0),
+        prop_train(np * nt, 0);
+    const auto index_pair = [](size_t n, size_t i, size_t k) { return n ? i * n + k : 0; };
+
+    const auto prop_path = [&](const PropBody& p) {
+        BodyPath path;
+        if (p.state_ == PropState::Loose && p.last_step_ > 0) {
+            path.start.position = p.start_.position;
+            for (int k = 0; k < 3; ++k) path.start.axis[k] = p.start_.axis[k];
+            path.start.velocity = p.start_.velocity;
+            path.end.position = p.position_;
+            for (int k = 0; k < 3; ++k) path.end.axis[k] = p.axis_[k];
+            path.end.velocity = p.velocity_;
+            path.duration = p.last_step_;
+        } else {
+            BodyPose pose;
+            pose.position = p.position_;
+            for (int k = 0; k < 3; ++k) pose.axis[k] = p.axis_[k];
+            pose.velocity = p.velocity_;
+            path.start = path.end = pose;
+            path.duration = p.state_ == PropState::Loose ? 0.0f : dt;
+        }
+        return path;
+    };
+    const auto put_prop = [](PropBody& p, const BodyPose& pose) {
+        p.position_ = pose.position;
+        for (int k = 0; k < 3; ++k) p.axis_[k] = pose.axis[k];
+        p.momentum_ = pose.velocity * p.mass_;
+    };
+    const auto put_car = [](Vehicle& v, const BodyPose& pose) {
+        v.body_.pos = pose.position;
+        for (int k = 0; k < 3; ++k) v.body_.axis[k] = pose.axis[k];
+        rigid::make_square(v.body_.axis);
+        v.body_.momentum = pose.velocity * v.body_.mass;
+        v.refit_parts();
+    };
+
+    for (int step = 0; step < kContactsPerStep && can_contact(); ++step) {
+        enum class Kind { None, Track, PropGround, Car, CarProp, PropProp, CarTrain, PropTrain };
         Kind kind = Kind::None;
-        size_t ca = 0, cb = 0, cn = 0;
+        size_t ca = 0, cb = 0, cn = 0, pi = 0, pj = 0, ti = 0;
         float best = -1.0f;
         RoadTouch touch;
-        for (size_t i = 0; i < queue.size(); ++i) {
+        PropBody::GroundTouch prop_touch;
+        size_t prop_ground_index = 0;
+        QueueTouch extra_touch;
+        // Track polygons against every car.
+        for (size_t i = 0; i < nc; ++i) {
             QueueCar& q = queue[i];
             for (size_t k = 0; k < q.near.size(); ++k) {
                 NearPolygon& n = q.near[k];
@@ -398,9 +534,27 @@ void ContactWorld::resolve_track_and_cars(const TrackCollision& collision, const
                 }
             }
         }
-        for (size_t i = 0; i < queue.size(); ++i) {
-            for (size_t k = i + 1; k < queue.size(); ++k) {
-                if (pair_done[i * queue.size() + k]) continue;
+        // Track polygons against every loose prop.
+        for (size_t i = 0; i < np; ++i) {
+            PropBody& p = *props_live[i];
+            if (p.state_ != PropState::Loose || p.still_ || p.lost_) continue;
+            for (size_t k = 0; k < p.near_.size(); ++k) {
+                PropGround& g = p.near_[k];
+                if (g.contacts >= 2 || !p.overlaps(g)) continue;
+                const PropBody::GroundTouch t = p.touch_of(g);
+                if (t.back > best) {
+                    kind = Kind::PropGround;
+                    pi = i;
+                    prop_ground_index = k;
+                    best = t.back;
+                    prop_touch = t;
+                }
+            }
+        }
+        // Car against car.
+        for (size_t i = 0; i < nc; ++i) {
+            for (size_t k = i + 1; k < nc; ++k) {
+                if (car_car[index_pair(nc, i, k)] >= 2) continue;
                 Vehicle& a = *queue[i].v, &b = *queue[k].v;
                 if (!a.body_active_ && !b.body_active_) continue;
                 float back = 0;
@@ -412,12 +566,83 @@ void ContactWorld::resolve_track_and_cars(const TrackCollision& collision, const
                 }
             }
         }
-        if (kind == Kind::None || !can_contact()) break;
+        // Car against prop.
+        for (size_t i = 0; i < nc; ++i) {
+            for (size_t k = 0; k < np; ++k) {
+                if (car_prop[index_pair(np, i, k)] >= 2) continue;
+                PropBody& p = *props_live[k];
+                if (p.lost_) continue;
+                const BodyPath pp = prop_path(p);
+                QueueTouch t;
+                if (find_queue_touch(*queue[i].v->hull_, queue[i].path, p.hull(), pp, false, t) && t.back > best) {
+                    kind = Kind::CarProp;
+                    ca = i;
+                    pj = k;
+                    best = t.back;
+                    extra_touch = t;
+                }
+            }
+        }
+        // Prop against prop.
+        for (size_t i = 0; i < np; ++i) {
+            for (size_t k = i + 1; k < np; ++k) {
+                if (prop_prop[index_pair(np, i, k)] >= 2) continue;
+                PropBody& a = *props_live[i], &b = *props_live[k];
+                if (a.lost_ || b.lost_) continue;
+                if (a.state_ != PropState::Loose && b.state_ != PropState::Loose) continue;
+                const BodyPath pa = prop_path(a), pb = prop_path(b);
+                QueueTouch t;
+                if (find_queue_touch(a.hull(), pa, b.hull(), pb, false, t) && t.back > best) {
+                    kind = Kind::PropProp;
+                    pi = i;
+                    pj = k;
+                    best = t.back;
+                    extra_touch = t;
+                }
+            }
+        }
+        // Car against train parts.
+        for (size_t i = 0; i < nc; ++i) {
+            for (size_t k = 0; k < nt; ++k) {
+                if (car_train[index_pair(nt, i, k)] >= 2) continue;
+                if (!train_parts[k].hull) continue;
+                QueueTouch t;
+                if (find_queue_touch(*queue[i].v->hull_, queue[i].path, *train_parts[k].hull, train_parts[k].path,
+                                     true, t) &&
+                    t.back > best) {
+                    kind = Kind::CarTrain;
+                    ca = i;
+                    ti = k;
+                    best = t.back;
+                    extra_touch = t;
+                }
+            }
+        }
+        // Prop against train parts.
+        for (size_t i = 0; i < np; ++i) {
+            PropBody& p = *props_live[i];
+            if (p.lost_) continue;
+            for (size_t k = 0; k < nt; ++k) {
+                if (prop_train[index_pair(nt, i, k)] >= 2) continue;
+                if (!train_parts[k].hull) continue;
+                const BodyPath pp = prop_path(p);
+                QueueTouch t;
+                if (find_queue_touch(p.hull(), pp, *train_parts[k].hull, train_parts[k].path, false, t) &&
+                    t.back > best) {
+                    kind = Kind::PropTrain;
+                    pi = i;
+                    ti = k;
+                    best = t.back;
+                    extra_touch = t;
+                }
+            }
+        }
+        if (kind == Kind::None) break;
+        if (!take_contact()) break;
         if (kind == Kind::Track) {
             QueueCar& q = queue[ca];
             NearPolygon& n = q.near[cn];
             ++n.contacts;
-            if (!take_contact()) break;
             if (n.wall)
                 q.v->take_wall_contact(q.path, touch, n.index);
             else
@@ -425,18 +650,153 @@ void ContactWorld::resolve_track_and_cars(const TrackCollision& collision, const
                                        n.polygon->is_ground() ? kRoadMaterial : kCeilingMaterial);
             mark_vehicle_touch(*q.v, polygon_key(n.index), false);
             q.touched = true;
-        } else {
+        } else if (kind == Kind::PropGround) {
+            PropBody& p = *props_live[pi];
+            PropGround& g = p.near_[prop_ground_index];
+            ++g.contacts;
+            p.take_contact(g, prop_touch);
+            mark_touch(prop_key(p), polygon_key(g.polygon));
+        } else if (kind == Kind::Car) {
             QueueCar& qa = queue[ca];
             QueueCar& qb = queue[cb];
-            if (!take_contact()) break;
-            pair_done[ca * queue.size() + cb] = 1;  // one witness contact per car pair and frame
+            ++car_car[index_pair(nc, ca, cb)];
             float j = 0;
             if (Vehicle::collide_paths(*qa.v, qa.path, *qb.v, qb.path, &j)) {
                 const bool crash = qa.v->crash_partner_ == qb.v || qb.v->crash_partner_ == qa.v;
                 mark_touch(vehicle_key(*qa.v), vehicle_key(*qb.v), crash);
                 qa.touched = qb.touched = true;
-                if (on_car_hit) on_car_hit(*qa.v, *qb.v, j);
+                if (callbacks.car_hit) callbacks.car_hit(*qa.v, *qb.v, j);
+            } else {
+                if (qa.v->crash_partner_ == qb.v) qa.v->crash_partner_ = nullptr;
+                if (qb.v->crash_partner_ == qa.v) qb.v->crash_partner_ = nullptr;
             }
+        } else if (kind == Kind::CarProp) {
+            ++car_prop[index_pair(np, ca, pj)];
+            QueueCar& qc = queue[ca];
+            PropBody& p = *props_live[pj];
+            const BodyPath pp = prop_path(p);
+            const BodyPose ca_pose = qc.path.before_end(extra_touch.back);
+            const BodyPose p_pose = pp.before_end(extra_touch.back);
+            const float car_speed = rigid::length(ca_pose.velocity);
+            const bool was_standing = p.state_ == PropState::Standing;
+            const bool was_loose = p.state_ == PropState::Loose;
+            put_car(*qc.v, ca_pose);
+            put_prop(p, p_pose);
+            BodyTouch bt;
+            bt.n = extra_touch.n;
+            bt.r_a = extra_touch.point - qc.v->body_.pos;
+            bt.r_b = extra_touch.point - p.position_;
+            bt.depth = extra_touch.depth;
+            PropContact pc;
+            qc.v->resolve_prop_touch(p, bt, 0.0f, &pc);
+            qc.path.start = qc.v->pose();
+            qc.path.duration = extra_touch.back;
+            if (extra_touch.back > 0) qc.v->move(extra_touch.back);
+            qc.path.end = qc.v->pose();
+            qc.v->refresh_state();
+            if (p.state_ == PropState::Loose) {
+                if (!was_loose) p.find_ground(extra_touch.back, collision);
+                if (extra_touch.back > 0) {
+                    p.advance(extra_touch.back);
+                } else {
+                    p.start_ = {p.position_, {p.axis_[0], p.axis_[1], p.axis_[2]}, p.velocity_};
+                    p.last_step_ = 0;
+                }
+            }
+            mark_touch(vehicle_key(*qc.v), prop_key(p));
+            qc.touched = true;
+            if (callbacks.car_prop_hit) callbacks.car_prop_hit(*qc.v, p, pc, was_standing, car_speed);
+        } else if (kind == Kind::PropProp) {
+            ++prop_prop[index_pair(np, pi, pj)];
+            PropBody& a = *props_live[pi], &b = *props_live[pj];
+            const BodyPath pa = prop_path(a), pb = prop_path(b);
+            const BodyPose ta = pa.before_end(extra_touch.back), tb = pb.before_end(extra_touch.back);
+            const bool a_loose = a.state_ == PropState::Loose;
+            const bool b_loose = b.state_ == PropState::Loose;
+            PropBody& mover = a_loose ? a : b;
+            PropBody& other = a_loose ? b : a;
+            put_prop(a, ta);
+            put_prop(b, tb);
+            BodyTouch bt;
+            bt.n = a_loose ? extra_touch.n : extra_touch.n * -1.0f;
+            bt.r_a = extra_touch.point - mover.position_;
+            bt.r_b = extra_touch.point - other.position_;
+            bt.depth = extra_touch.depth;
+            mover.resolve_touch(other, bt, 0.0f);
+            if (!a_loose && a.state_ == PropState::Loose) a.find_ground(extra_touch.back, collision);
+            if (!b_loose && b.state_ == PropState::Loose) b.find_ground(extra_touch.back, collision);
+            if (mover.state_ == PropState::Loose) {
+                if (extra_touch.back > 0) {
+                    mover.advance(extra_touch.back);
+                } else {
+                    mover.start_ = {mover.position_, {mover.axis_[0], mover.axis_[1], mover.axis_[2]}, mover.velocity_};
+                    mover.last_step_ = 0;
+                }
+            }
+            if (other.state_ == PropState::Loose) {
+                if (extra_touch.back > 0) {
+                    other.advance(extra_touch.back);
+                } else {
+                    other.start_ = {other.position_, {other.axis_[0], other.axis_[1], other.axis_[2]}, other.velocity_};
+                    other.last_step_ = 0;
+                }
+            }
+            mark_touch(prop_key(a), prop_key(b));
+            if (callbacks.prop_hit) callbacks.prop_hit(a, b);
+        } else if (kind == Kind::CarTrain) {
+            ++car_train[index_pair(nt, ca, ti)];
+            QueueCar& qc = queue[ca];
+            Vehicle& car = *qc.v;
+            const BodyPose car_pose = qc.path.before_end(extra_touch.back);
+            const BodyPose train_pose = train_parts[ti].path.before_end(extra_touch.back);
+            put_car(car, car_pose);
+            Vehicle::FixedBody body;
+            body.train = true;
+            body.velocity = train_pose.velocity;
+            const Vec3 r = extra_touch.point - car.body_.pos;
+            const float j = car.resolve_contact(extra_touch.n, extra_touch.depth, &r, body);
+            qc.path.start = car.pose();
+            qc.path.duration = extra_touch.back;
+            if (extra_touch.back > 0) car.move(extra_touch.back);
+            qc.path.end = car.pose();
+            car.refresh_state();
+            if (train) mark_touch(vehicle_key(car), train_key(*train, uint32_t(ti)), false);
+            qc.touched = true;
+            if (j > 0 && callbacks.train_hit) callbacks.train_hit(car, j);
+        } else if (kind == Kind::PropTrain) {
+            ++prop_train[index_pair(nt, pi, ti)];
+            PropBody& p = *props_live[pi];
+            const BodyPath pp = prop_path(p);
+            const BodyPose p_pose = pp.before_end(extra_touch.back);
+            const BodyPose train_pose = train_parts[ti].path.before_end(extra_touch.back);
+            const bool was_loose = p.state_ == PropState::Loose;
+            put_prop(p, p_pose);
+            const Vec3 r = extra_touch.point - p.position_;
+            const Vec3 v = p.velocity_at(r) - train_pose.velocity;
+            const Vec3 n = extra_touch.n;
+            if (dot(v, n) < 0) {
+                const rigid::ContactMaterial material{
+                    std::max(p.material().restitution, rigid::kCarMaterial.restitution),
+                    std::max(p.material().friction, rigid::kCarMaterial.friction)};
+                const rigid::ContactMass mass{p.impulse_term(r, n), p.inv_mass()};
+                if (p.fixed()) {
+                    const float j = rigid::normal_impulse(n, v, mass, material);
+                    const float share = p.hold_or_release(r, n * j);
+                    if (!p.fixed()) p.apply_impulse(r, rigid::contact_impulse(n, v, mass, material) * share);
+                } else {
+                    p.apply_impulse(r, rigid::contact_impulse(n, v, mass, material));
+                }
+            }
+            if (p.state_ == PropState::Loose) {
+                if (!was_loose) p.find_ground(extra_touch.back, collision);
+                if (extra_touch.back > 0) {
+                    p.advance(extra_touch.back);
+                } else {
+                    p.start_ = {p.position_, {p.axis_[0], p.axis_[1], p.axis_[2]}, p.velocity_};
+                    p.last_step_ = 0;
+                }
+            }
+            if (train) mark_touch(prop_key(p), train_key(*train, uint32_t(ti)), false);
         }
     }
     for (QueueCar& q : queue) {

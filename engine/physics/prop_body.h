@@ -37,7 +37,10 @@ struct PropGround {
     PolygonForm form = PolygonForm::Thin;
 };
 
+class ContactWorld;
+
 class PropBody {
+    friend class ContactWorld;
 public:
     // shape: nullptr takes the box of the game. world may scale the model. ground: raises a prop that stands in it.
     PropBody(const StreetPropClass& type, const CollisionShape* shape, const Mat4& world, const GroundSource& ground);
@@ -45,6 +48,8 @@ public:
     void set_drag(bool on) { drag_ = on; }
 
     void step(float dt, const TrackCollision& collision);
+    // Queue support: timers, ground broadphase and the movement of the whole frame without resolving contacts yet.
+    void begin_step(float dt, const TrackCollision& collision);
 
     PropState state() const { return state_; }
     // Holds like a post: standing, and only an impulse of this size breaks it off.
@@ -60,6 +65,7 @@ public:
     // This loose prop against another one that stands, lies or flies. dt: the step both have just moved by. True if
     // they touched.
     bool collide(PropBody& other, float dt);
+    void resolve_touch(PropBody& other, const struct BodyTouch& touch, float dt);
     // A car touched it: it does not come to rest at once (+0x16c, 0x5980d0).
     void note_car() { since_car_ = since_touch_ = 0; }
     float inv_mass() const { return inv_mass_; }
@@ -102,7 +108,11 @@ private:
     struct Pose {
         Vec3 position, axis[3], velocity;
     };
-    struct GroundTouch;
+    struct GroundTouch {
+        float back = 0;  // s before the end of the last step
+        Vec3 push;       // the way out of the polygon when no moment without overlap was found
+        Vec3 point;
+    };
     void find_ground(float dt, const TrackCollision& collision);
     void meet_ground();
     void take_contact(PropGround& ground, const GroundTouch& touch);

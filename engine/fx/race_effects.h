@@ -52,7 +52,8 @@ struct EffectsOptions {
 struct EffectsCar {
     const Vehicle* vehicle = nullptr;
     float brake = 0;       // Bremseingabe 0..1 (Rücklicht-Schein)
-    bool nitro = false;    // Nitro aktiv (fehlt in physics/vehicle, deshalb von außen)
+    bool nitro = false;    // Nitro brennt (vehicle->nitrous_on())
+    bool before_start = false;  // race state 0 to 3: the race is not running yet
     bool human = false;    // Spielerauto (Fehlzündung nur dort)
     bool traffic = false;  // Verkehrsauto (Typ 3): andere Lichtstärken (0x56d8d0)
     BrokenLamps broken;    // these do not glow

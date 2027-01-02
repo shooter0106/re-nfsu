@@ -102,7 +102,7 @@ The original has two vehicle physics. The rest of this document describes the fu
 - **Rubber band** (car+0x404): above 1 it counts 3 times on the drive and 2.5 times on the tyre force.
 - **0x474dd0** damps the rotation with fewer than two wheels down: torque = -omega times mass times table 0x705e98 (0 up to 0.1 rad/s, 20 from 2 rad/s), not in reset state 1. Its two torques for a car in the air are zero apart from rounding. The full physics has 0x4791f0 instead.
 
-**Compared with the original:** the original routines, run in an emulator with the same inputs, and the engine end less than 0.5 m apart after 10 s (standing start, braking to a stop and into reverse uphill, corners with rubber band, a 2.5 m drop; `mellow_mover_like_the_original`). One known difference: after a switch the original computes the downforce of the very first substep as if no wheel were on the ground.
+**Compared with the original:** the original routines, run in an emulator with the same inputs, and the engine end less than 0.5 m apart after 10 s (standing start, braking to a stop and into reverse uphill, corners with rubber band, a 2.5 m drop; `mellow_mover_like_the_original`).
 
 **What it changes**, stock cars on a flat road, full physics / MellowMover:
 

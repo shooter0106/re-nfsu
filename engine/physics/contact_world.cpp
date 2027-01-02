@@ -11,7 +11,7 @@ namespace nfsu {
 ContactBodyKey ContactWorld::vehicle_key(const Vehicle& v) { return {ContactBodyKind::Vehicle, &v, 0}; }
 ContactBodyKey ContactWorld::prop_key(const PropBody& p) { return {ContactBodyKind::Prop, &p, 0}; }
 ContactBodyKey ContactWorld::polygon_key(uint32_t index) { return {ContactBodyKind::TrackPolygon, nullptr, index}; }
-ContactBodyKey ContactWorld::train_key(const Train& t) { return {ContactBodyKind::Train, &t, 0}; }
+ContactBodyKey ContactWorld::train_key(const Train& t, uint32_t part) { return {ContactBodyKind::Train, &t, part}; }
 
 ContactWorld::Pair& ContactWorld::find_or_add(const ContactBodyKey& a, const ContactBodyKey& b) {
     for (Pair& p : pairs_)
@@ -40,6 +40,12 @@ void ContactWorld::mark_touch(const ContactBodyKey& a, const ContactBodyKey& b, 
     p.touching = true;
     p.last_touch = now_;
     if (crash) p.crash_mark = true;
+}
+
+void ContactWorld::forget(const ContactBodyKey& body) {
+    pairs_.erase(std::remove_if(pairs_.begin(), pairs_.end(),
+                                [&](const Pair& p) { return p.a == body || p.b == body; }),
+                 pairs_.end());
 }
 
 void ContactWorld::mark_vehicle_touch(const Vehicle& v, const ContactBodyKey& other, bool crash) {

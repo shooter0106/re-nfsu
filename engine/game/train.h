@@ -15,12 +15,16 @@
 
 namespace nfsu {
 
+struct TrainPartPath;
+
 class Train {
 public:
     struct Part {
-        uint32_t model = 0;  // hash of the solid
-        Mat4 frame;          // place in the world
-        Vec3 velocity;       // m/s
+        uint32_t model = 0;       // hash of the solid
+        Mat4 frame;               // place in the world
+        Mat4 previous_frame;      // place at the start of the last step
+        Vec3 velocity;            // m/s
+        Vec3 previous_velocity;   // m/s
     };
 
     // route has to outlive the train and its copies. A copy is cheap: test drives take one along.
@@ -31,6 +35,9 @@ public:
     void step(double dt);
     // Impulse of the hit, 0 without contact.
     float collide(Vehicle& car) const;
+    bool probe(const Vehicle& car, float dt, float& back) const;
+    // Paths of all parts for the global contact queue; dt: duration of the frame just stepped.
+    void contact_parts(float dt, std::vector<TrainPartPath>& out) const;
 
     bool running() const { return started_ && elapsed_ < duration(); }
     bool started() const { return started_; }

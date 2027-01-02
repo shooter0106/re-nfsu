@@ -17,7 +17,6 @@ constexpr float kSlowSpeed = 2.0f, kSlowDamping = 0.95f;  // 0x597ea0
 constexpr float kStillSpeed = 0.8f, kStillDelay = 0.1f;
 constexpr double kRestContactAge = 0.025;            // s, 0x6b5a78
 constexpr float kDrag = 0.01f, kMaxForce = 1200.0f;  // 0x6ef288, 0x6b5b44
-constexpr float kLostDepth = 100.0f;  // own: ends a fall beside the track, the original has no end for it
 
 Vec3 row(const Mat4& m, int r) {
     return {m.m[r][0], m.m[r][1], m.m[r][2]};
@@ -164,11 +163,11 @@ bool PropBody::out_of_world(const TrackCollision& collision) const {
     if (SurfaceHit hit; collision.surface_below(position_, hit))
         road = hit.height;
     else if (!collision.ground_height_at(position_.x, position_.y, road))
-        return position_.z < start_height_ - kLostDepth;
+        road = position_.z;  // 0x440a40 returns the height of the centre itself without a road
     return position_.z + hull_.radius < road;
 }
 
-void PropBody::step(float dt, const TrackCollision& collision) {
+void PropBody::begin_step(float dt, const TrackCollision& collision) {
     for (double* time : {&since_release_, &since_car_, &since_wall_, &since_touch_, &touch_age_}) *time += double(dt);
     if (state_ == PropState::Resting) at_rest_ += double(dt);
     if (state_ != PropState::Loose) return;
@@ -178,7 +177,11 @@ void PropBody::step(float dt, const TrackCollision& collision) {
 
     find_ground(dt, collision);
     advance(dt);
-    meet_ground();
+}
+
+void PropBody::step(float dt, const TrackCollision& collision) {
+    begin_step(dt, collision);
+    if (state_ == PropState::Loose && !lost_) meet_ground();
 }
 
 void PropBody::advance(float t) {

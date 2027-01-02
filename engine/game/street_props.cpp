@@ -40,6 +40,7 @@ bool StreetProps::wake(size_t i) {
 }
 
 void StreetProps::put_back(Prop& prop) {
+    if (prop.body && contacts_) contacts_->forget(ContactWorld::prop_key(*prop.body));
     prop.body.reset();
     prop.untouched = 0;
     --bodies_;
@@ -50,34 +51,115 @@ void StreetProps::remove(Prop& prop) {
     prop.gone = true;
 }
 
-std::vector<PropHit> StreetProps::collide(Vehicle& car, float dt) {
-    std::vector<PropHit> hits;
-    if (mode_ == StreetPropsMode::Off) return hits;
+bool StreetProps::collide_one(Vehicle& car, size_t i, float dt, PropHit* out) {
+    if (mode_ == StreetPropsMode::Off) return false;
     const Vec3 centre = car.position();
     const float car_speed = car.speed();
     const float reach =
         car.info().hull ? car.info().hull->radius : std::sqrt(dot(car.info().dimensions, car.info().dimensions)) * 0.5f;
+    Prop& prop = props_[i];
+    if (!prop.type || prop.gone) return false;
+    if (!prop.body || prop.body->state() == PropState::Standing) {
+        const StreetPropPlace& at = data_.places[i];
+        if (!near_box(centre, reach, at.box_min, at.box_max) || !wake(i)) return false;
+        prop.untouched = 0;
+    }
+    const bool stood = prop.body->state() == PropState::Standing;
+    PropContact contact;
+    if (!car.collide(*prop.body, dt, &contact)) return false;
+    if (contacts_) contacts_->mark_vehicle_touch(car, ContactWorld::prop_key(*prop.body), false);
+    if (out && contact.impulse > 0)
+        *out = {0, i, prop.type->smack_type, contact.point, contact.first_speed, car_speed};
+    if (stood && prop.body->state() != PropState::Standing) ++knocked_over_;
+    return true;
+}
+
+std::vector<PropHit> StreetProps::collide(Vehicle& car, float dt) {
+    std::vector<PropHit> hits;
+    if (mode_ == StreetPropsMode::Off) return hits;
     for (size_t i = 0; i < props_.size(); ++i) {
         if (contacts_ && !contacts_->can_contact()) break;
-        Prop& prop = props_[i];
-        if (!prop.type || prop.gone) continue;
-        if (!prop.body || prop.body->state() == PropState::Standing) {
-            const StreetPropPlace& at = data_.places[i];
-            if (!near_box(centre, reach, at.box_min, at.box_max) || !wake(i)) continue;
-            prop.untouched = 0;
+        PropHit hit;
+        if (collide_one(car, i, dt, &hit) && hit.speed > 0) {
+            if (contacts_ && !contacts_->take_contact()) break;
+            hits.push_back(hit);
         }
-        const bool stood = prop.body->state() == PropState::Standing;
-        PropContact contact;
-        if (!car.collide(*prop.body, dt, &contact)) continue;
-        if (contacts_) {
-            if (!contacts_->take_contact()) break;
-            contacts_->mark_vehicle_touch(car, ContactWorld::prop_key(*prop.body), false);
-        }
-        if (contact.impulse > 0)
-            hits.push_back({0, i, prop.type->smack_type, contact.point, contact.first_speed, car_speed});
-        if (stood && prop.body->state() != PropState::Standing) ++knocked_over_;
     }
     return hits;
+}
+
+void StreetProps::prepare(const std::vector<Vehicle*>& cars, float dt) {
+    if (mode_ == StreetPropsMode::Off) return;
+    for (Vehicle* car : cars) {
+        if (!car) continue;
+        const Vec3 centre = car->position();
+        const float reach = car->info().hull ? car->info().hull->radius
+                                             : std::sqrt(dot(car->info().dimensions, car->info().dimensions)) * 0.5f;
+        for (size_t i = 0; i < props_.size(); ++i) {
+            Prop& prop = props_[i];
+            if (!prop.type || prop.gone) continue;
+            if (!prop.body || prop.body->state() == PropState::Standing) {
+                const StreetPropPlace& at = data_.places[i];
+                if (near_box(centre, reach, at.box_min, at.box_max) && wake(i)) prop.untouched = 0;
+            }
+        }
+    }
+    for (const Prop& prop : props_)
+        if (prop.body) prop.body->begin_step(dt, collision_);
+    // A loose prop wakes sleeping props in its reach, as the broadphase of the original does (0x469580).
+    for (const Prop& prop : props_) {
+        if (!prop.body || prop.body->state() != PropState::Loose) continue;
+        const PropBody& body = *prop.body;
+        for (size_t i = 0; i < props_.size(); ++i) {
+            Prop& other = props_[i];
+            if (&other == &prop || other.body || !other.type || other.gone) continue;
+            const StreetPropPlace& at = data_.places[i];
+            const Vec3 v = body.velocity();
+            const float reach = body.hull().radius + std::sqrt(dot(v, v)) * dt + 0.5f;
+            if (near_box(body.position(), reach, at.box_min, at.box_max) && wake(i)) other.untouched = 0;
+        }
+    }
+}
+
+std::vector<PropBody*> StreetProps::awake_bodies() const {
+    std::vector<PropBody*> out;
+    for (const Prop& prop : props_)
+        if (prop.body) out.push_back(prop.body.get());
+    return out;
+}
+
+size_t StreetProps::body_index(const PropBody& body) const {
+    for (size_t i = 0; i < props_.size(); ++i)
+        if (props_[i].body.get() == &body) return i;
+    return props_.size();
+}
+
+bool StreetProps::record_car_touch(const PropBody& body, const PropContact& contact, bool was_standing, size_t car,
+                                   PropHit& hit) {
+    const size_t i = body_index(body);
+    if (i == props_.size() || !props_[i].type) return false;
+    Prop& prop = props_[i];
+    prop.untouched = 0;
+    if (was_standing && prop.body->state() != PropState::Standing) ++knocked_over_;
+    if (contact.impulse <= 0 || contact.first_speed <= 0) return false;
+    hit = {car, i, prop.type->smack_type, contact.point, contact.first_speed, 0};
+    return true;
+}
+
+void StreetProps::finish(float dt, const std::vector<Vec3>& viewers) {
+    for (Prop& prop : props_) {
+        if (!prop.body) continue;
+        const PropBody& body = *prop.body;
+        prop.untouched += double(dt);
+        if (body.state() == PropState::Standing) {
+            if (prop.untouched >= kReturnTime) put_back(prop);
+        } else if (mode_ == StreetPropsMode::ComeBack) {
+            if (body.lost() || body.seconds_at_rest() >= kReturnTime) put_back(prop);
+        } else if (body.lost() || (prop.type->life > 0 && body.seconds_since_release() > double(prop.type->life)) ||
+                   may_go(prop, viewers)) {
+            remove(prop);
+        }
+    }
 }
 
 bool StreetProps::may_go(const Prop& prop, const std::vector<Vec3>& viewers) const {

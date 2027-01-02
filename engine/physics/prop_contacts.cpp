@@ -22,6 +22,11 @@ bool PropBody::collide(PropBody& other, float dt) {
     };
     BodyTouch touch;
     if (!find_touch(body(*this), body(other), dt, touch)) return false;
+    resolve_touch(other, touch, dt);
+    return true;
+}
+
+void PropBody::resolve_touch(PropBody& other, const BodyTouch& touch, float dt) {
     const Vec3 before = velocity_, other_before = other.velocity_;
     since_touch_ = other.since_touch_ = 0;
 
@@ -49,12 +54,11 @@ bool PropBody::collide(PropBody& other, float dt) {
         const float left = dt * touch.free;
         position_ = position_ + (velocity_ - before) * left;
         other.position_ = other.position_ + (other.velocity_ - other_before) * left;
-        return true;
+        return;
     }
     const float share = other.state_ == PropState::Loose ? inv_mass_ / (inv_mass_ + other.inv_mass_) : 1.0f;
     position_ = position_ + touch.n * (touch.depth * share);
     other.position_ = other.position_ - touch.n * (touch.depth * (1.0f - share));
-    return true;
 }
 
 }  // namespace nfsu

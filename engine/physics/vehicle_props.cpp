@@ -49,11 +49,17 @@ rigid::ContactMaterial against_car(rigid::ContactMaterial prop) {
 float Vehicle::hold_at(const PropBody& prop, const BodyTouch& touch) {
     const Vec3 axes[3] = {to_body(prop.axis(0)), to_body(prop.axis(1)), to_body(prop.axis(2))};
     HullPush flat;
-    if (!hull_overlap(*hull_, prop.hull().placed(axes, to_body(prop.position() - body_.pos)), to_body({0, 0, 1}), flat))
-        return 0;
-    Vec3 side;
-    to_world(flat.dir, side);
-    return resolve_contact(side, flat.depth, &touch.r_a, {false, prop.surface()});
+    if (hull_overlap(*hull_, prop.hull().placed(axes, to_body(prop.position() - body_.pos)), to_body({0, 0, 1}),
+                     flat)) {
+        Vec3 side;
+        to_world(flat.dir, side);
+        return resolve_contact(side, flat.depth, &touch.r_a, {false, prop.surface()});
+    }
+    Vec3 side{touch.n.x, touch.n.y, 0};
+    const float len = length(side);
+    if (len < 0.1f) return 0;
+    side = side * (1.0f / len);
+    return resolve_contact(side, touch.depth, &touch.r_a, {false, prop.surface()});
 }
 
 bool Vehicle::collide(PropBody& prop, float dt, PropContact* contact_out) {
@@ -64,6 +70,11 @@ bool Vehicle::collide(PropBody& prop, float dt, PropContact* contact_out) {
     const TouchBody other{
         prop.hull(), {prop.axis(0), prop.axis(1), prop.axis(2)}, prop.position(), prop.velocity(), prop.edge_lines()};
     if (!find_touch(self, other, dt, touch)) return false;
+    return resolve_prop_touch(prop, touch, dt, contact_out);
+}
+
+bool Vehicle::resolve_prop_touch(PropBody& prop, const BodyTouch& touch, float dt, PropContact* contact_out) {
+    if (contact_out) *contact_out = {};
     prop.note_car();
     note_end_touch(touch.r_a);
     // The velocities from before the hit also count for what is left when a prop breaks off

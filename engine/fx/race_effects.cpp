@@ -138,6 +138,7 @@ CarFxInput RaceEffects::car_input(size_t index, const EffectsCar& c, Vec3 eye) c
     in.camera_distance = std::sqrt(dot(to_eye, to_eye));
     in.human = c.human;
     in.nitro = c.nitro;
+    in.before_start = c.before_start;
     in.gear = float(v.gear()) + (v.shifting() ? 0.5f : 0.0f);
     in.rpm = v.rpm();
     in.idle_rpm = v.info().engine.idle_rpm;

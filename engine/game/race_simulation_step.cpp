@@ -58,48 +58,86 @@ void RaceSimulation::physics_step(bool running) {
     if (traffic_)
         for (size_t k = 0; k < traffic_->size(); ++k)
             if (traffic_->visible(k)) stepped_vehicles.push_back(traffic_->car(k).vehicle.get());
+    if (train_) step_train(*train_, running);
+    std::vector<ContactWorld::TrainPartPath> train_parts;
+    if (train_) train_->contact_parts(step, train_parts);
+    if (props_) props_->prepare(stepped_vehicles, step);
+    const std::vector<PropBody*> prop_bodies = props_ ? props_->awake_bodies() : std::vector<PropBody*>{};
     for (RoadRacer& r : rivals_) r.touches.clear();
+    const auto traffic_index = [&](Vehicle* v) -> size_t {
+        if (!traffic_) return size_t(-1);
+        for (size_t k = 0; k < traffic_->size(); ++k)
+            if (traffic_->visible(k) && traffic_->car(k).vehicle.get() == v) return k;
+        return size_t(-1);
+    };
+    const auto car_number = [&](Vehicle* v) -> size_t {
+        for (const size_t i : stepped)
+            if (racers_[i].vehicle.get() == v) return i;
+        const size_t k = traffic_index(v);
+        return k == size_t(-1) ? 0 : racers_.size() + k;
+    };
     if (collision_) {
-        contact_world_.resolve_track_and_cars(
-            *collision_, stepped_vehicles, [&](Vehicle& a, Vehicle& b, float j) {
-                size_t ia = racers_.size(), ib = racers_.size();
-                for (const size_t i : stepped) {
-                    if (racers_[i].vehicle.get() == &a) ia = i;
-                    if (racers_[i].vehicle.get() == &b) ib = i;
+        ContactWorld::ContactCallbacks callbacks;
+        callbacks.car_hit = [&](Vehicle& a, Vehicle& b, float j) {
+            size_t ia = racers_.size(), ib = racers_.size();
+            for (const size_t i : stepped) {
+                if (racers_[i].vehicle.get() == &a) ia = i;
+                if (racers_[i].vehicle.get() == &b) ib = i;
+            }
+            const size_t ta = traffic_index(&a), tb = traffic_index(&b);
+            if (ia != racers_.size() && ib != racers_.size()) {
+                if (out_of_race(ia) || out_of_race(ib)) return;
+                car_contact(ia, ib, j, running);
+                return;
+            }
+            if (ia != racers_.size() || ib != racers_.size()) {
+                const size_t ir = ia != racers_.size() ? ia : ib;
+                const size_t kt = ta != size_t(-1) ? ta : tb;
+                if (kt == size_t(-1) || out_of_race(ir)) return;
+                ++traffic_contacts_;
+                if (drag_ && running && can_crash(ir)) drag_->impact(ir, j, CrashInto::Car);
+                if (human(ir)) {
+                    player_impact_[ir] = (std::max)(player_impact_[ir], j);
+                    if (ir == 0) step_traffic_hit_ = (std::max)(step_traffic_hit_, j);
+                    if (j > step_impact_[ir]) step_impact_[ir] = j, step_wall_[ir] = false;
                 }
-                const auto traffic_index = [&](Vehicle* v) -> size_t {
-                    if (!traffic_) return size_t(-1);
-                    for (size_t k = 0; k < traffic_->size(); ++k)
-                        if (traffic_->visible(k) && traffic_->car(k).vehicle.get() == v) return k;
-                    return size_t(-1);
-                };
-                const size_t ta = traffic_index(&a), tb = traffic_index(&b);
-                if (ia != racers_.size() && ib != racers_.size()) {
-                    if (out_of_race(ia) || out_of_race(ib)) return;
-                    car_contact(ia, ib, j, running);
-                    return;
-                }
-                if (ia != racers_.size() || ib != racers_.size()) {
-                    const size_t ir = ia != racers_.size() ? ia : ib;
-                    const size_t kt = ta != size_t(-1) ? ta : tb;
-                    if (kt == size_t(-1) || out_of_race(ir)) return;
-                    ++traffic_contacts_;
-                    if (drag_ && running && can_crash(ir)) drag_->impact(ir, j, CrashInto::Car);
+                traffic_->hit_car(kt, human(ir));
+                return;
+            }
+            if (ta != size_t(-1) && tb != size_t(-1) && ta != tb) {
+                if (traffic_->car(ta).state == TrafficState::Hit)
+                    traffic_->mutable_car(tb).struck();
+                else if (traffic_->car(tb).state == TrafficState::Hit)
+                    traffic_->mutable_car(ta).struck();
+            }
+        };
+        callbacks.car_prop_hit = [&](Vehicle& v, PropBody& body, const PropContact& contact, bool was_standing,
+                                     float car_speed) {
+            PropHit hit;
+            if (props_ && props_->record_car_touch(body, contact, was_standing, car_number(&v), hit)) {
+                hit.car_speed = car_speed;
+                if (prop_hits_.size() < kKeptContacts) prop_hits_.push_back(hit);
+            }
+        };
+        callbacks.prop_hit = [&](PropBody&, PropBody&) {};
+        callbacks.train_hit = [&](Vehicle& v, float hit) {
+            const size_t kt = traffic_index(&v);
+            if (kt != size_t(-1)) {
+                traffic_->hit_car(kt, false);
+                return;
+            }
+            for (const size_t ir : stepped)
+                if (racers_[ir].vehicle.get() == &v) {
+                    if (drag_ && running && can_crash(ir)) drag_->impact(ir, hit, CrashInto::Train);
                     if (human(ir)) {
-                        player_impact_[ir] = (std::max)(player_impact_[ir], j);
-                        if (ir == 0) step_traffic_hit_ = (std::max)(step_traffic_hit_, j);
-                        if (j > step_impact_[ir]) step_impact_[ir] = j, step_wall_[ir] = false;
+                        player_impact_[ir] = (std::max)(player_impact_[ir], hit);
+                        if (hit > step_impact_[ir]) step_impact_[ir] = hit, step_wall_[ir] = false;
                     }
-                    traffic_->hit_car(kt, human(ir));
                     return;
                 }
-                if (ta != size_t(-1) && tb != size_t(-1) && ta != tb) {
-                    if (traffic_->car(ta).state == TrafficState::Hit)
-                        traffic_->mutable_car(tb).struck();
-                    else if (traffic_->car(tb).state == TrafficState::Hit)
-                        traffic_->mutable_car(ta).struck();
-                }
-            });
+        };
+        contact_world_.resolve_contacts(*collision_, stepped_vehicles, prop_bodies, train_parts, step,
+                                        train_ ? &*train_ : nullptr, callbacks);
     }
     for (const size_t i : stepped) {
         SimRacer& r = racers_[i];
@@ -112,9 +150,13 @@ void RaceSimulation::physics_step(bool running) {
             drag_->after_step(i, racing && !race_->racer(i).finished);
         }
     }
-    if (train_) step_train(*train_, running);
     if (plane_) step_plane(*plane_);
-    step_props();
+    if (props_) {
+        std::vector<Vec3> viewers;
+        viewers.reserve(humans_);
+        for (size_t p = 0; p < humans_; ++p) viewers.push_back(racers_[p].vehicle->position());
+        props_->finish(step, viewers);
+    }
     contact_world_.end_frame(double(clock_) + step);
     collect_body_contacts();
     for (SimRacer& r : racers_) {

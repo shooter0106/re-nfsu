@@ -6,6 +6,7 @@
 #include <string>
 
 #include "core/file.h"
+#include "physics/contact_world.h"
 
 namespace nfsu {
 namespace {
@@ -53,7 +54,8 @@ Train::Train(TrainData data, const ChunkFile& trackb, const Route& route) {
     for (const TrainPart& part : data.parts) {
         hulls.push_back(ConvexHull::from_mesh(part.shape.points, part.shape.neighbours));
         sizes.push_back(size_of(part.shape));
-        parts_.push_back({part.model, data.way.place(part.first_frame), {}});
+        const Mat4 frame = data.way.place(part.first_frame);
+        parts_.push_back({part.model, frame, frame, {}, {}});
     }
     const float crossing = route.project(row(data.way.place(kMeetFrame), 3)).distance;
     track_ = std::make_shared<const Track>(
@@ -98,10 +100,47 @@ void Train::step(double dt) {
 
 void Train::place_parts(double dt) {
     for (size_t i = 0; i < parts_.size(); ++i) {
+        parts_[i].previous_frame = parts_[i].frame;
+        parts_[i].previous_velocity = parts_[i].velocity;
         const Vec3 before = row(parts_[i].frame, 3);
         parts_[i].frame = track_->data.way.place(frame_after(i, elapsed_));
         parts_[i].velocity = (row(parts_[i].frame, 3) - before) * float(1 / dt);
     }
+}
+
+void Train::contact_parts(float dt, std::vector<TrainPartPath>& out) const {
+    const auto pose = [](const Mat4& m, Vec3 velocity) {
+        const auto row_of = [&](int i) { return Vec3{m.m[i][0], m.m[i][1], m.m[i][2]}; };
+        BodyPose p;
+        p.position = row_of(3);
+        p.axis[0] = row_of(0);
+        p.axis[1] = row_of(1);
+        p.axis[2] = row_of(2);
+        p.velocity = velocity;
+        return p;
+    };
+    for (size_t i = 0; i < parts_.size(); ++i) {
+        TrainPartPath part;
+        part.hull = &track_->hulls[i];
+        part.path.start = pose(parts_[i].previous_frame, parts_[i].previous_velocity);
+        part.path.end = pose(parts_[i].frame, parts_[i].velocity);
+        part.path.duration = dt;
+        out.push_back(part);
+    }
+}
+
+bool Train::probe(const Vehicle& car, float dt, float& back) const {
+    bool found = false;
+    float best = -1.0f;
+    for (size_t i = 0; i < parts_.size(); ++i) {
+        float b = 0;
+        if (car.probe_train(track_->hulls[i], parts_[i].frame, parts_[i].velocity, dt, b) && b > best) {
+            best = b;
+            found = true;
+        }
+    }
+    if (found) back = best;
+    return found;
 }
 
 float Train::collide(Vehicle& car) const {

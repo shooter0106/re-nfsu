@@ -92,7 +92,7 @@ struct Vehicle::Mellow {
     void frame_setup() const;
     void substep(float h) const;
     void update_parts() const;
-    void add_forces() const;
+    void add_forces(bool initial = false) const;
     void settle() const;
 
 private:
@@ -288,7 +288,7 @@ void Vehicle::Mellow::gearbox() const {
 }
 
 // PostStep 0x474d10.
-void Vehicle::Mellow::add_forces() const {
+void Vehicle::Mellow::add_forces(bool initial) const {
     const float heading = cut_angle(car.heading());
     const float friction = friction_of(car.measure_.value);
     Body& b = car.body_;
@@ -300,7 +300,7 @@ void Vehicle::Mellow::add_forces() const {
         car.to_world(w.attach, arm);
         add_force_at(b.force, b.torque, w.world_force, arm);
     }
-    car.aero_forces();
+    car.aero_forces(initial ? 0 : -1);
     if (car.reset_state_ != 1 && car.wheels_on_ground_ < 2)  // 0x474dd0
         b.torque = b.torque - b.omega * (kLooseSpin(length(b.omega)) * b.mass);
 }
@@ -397,7 +397,7 @@ void Vehicle::set_mover(Mover m) {
         mellow.frame_setup();
         mellow.update_parts();
         mellow.update_parts();  // twice in the original too (0x474719, 0x474ca0): the springs start without a jerk
-        mellow.add_forces();
+        mellow.add_forces(true);  // constructor PostStep: the aero structure is still at zero wheels on the ground
     } else {
         handbrake_ramp_ = 1;
         frame_setup(0);

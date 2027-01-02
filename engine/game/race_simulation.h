@@ -264,7 +264,6 @@ private:
     std::optional<Plane> plane_;  // race_simulation_plane.cpp
     void step_plane(Plane& plane);
     std::unique_ptr<StreetProps> props_;  // after collision_: holds a reference
-    void step_props();                    // race_simulation_props.cpp
     void watch_racer(size_t i, const VehicleState& state, bool running, float dt);
     // Puts a stuck car on the node of the route ahead meters ahead.
     bool reset_ahead(size_t i, VehicleState state, float ahead);

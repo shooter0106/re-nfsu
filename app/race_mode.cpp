@@ -652,11 +652,15 @@ void RaceSession::update_world(float game_dt) {
 
 void RaceSession::collect_fx_cars() {
     fx_cars_.clear();
+    const RaceState state = sim_->race().state();
+    const bool before_start = state == RaceState::Grid || state == RaceState::Countdown;
     for (size_t k = 0; k < sim_->racer_count(); ++k) {
         fx::EffectsCar c;
         c.vehicle = car_shown(k) ? &shown_vehicle(k) : nullptr;  // knocked out: no effects
         c.human = k < players_;
         c.brake = sim_->racer(k).last_controls.brake;
+        c.nitro = c.vehicle && c.vehicle->nitrous_on();
+        c.before_start = before_start;
         if (k < damage_.size() && ctx_.settings.options.drag_dark_lamps) c.broken = broken_lamps(damage_[k].shown());
         fx_cars_.push_back(c);
     }
@@ -666,6 +670,8 @@ void RaceSession::collect_fx_cars() {
             fx::EffectsCar c;
             c.vehicle = traffic->visible(i) && !scene_ ? t.vehicle.get() : nullptr;
             c.brake = t.state == TrafficState::Hit || t.target < t.speed - 0.5f ? 1.0f : 0.0f;
+            c.nitro = c.vehicle && c.vehicle->nitrous_on();
+            c.before_start = before_start;
             c.traffic = true;
             fx_cars_.push_back(c);
         }

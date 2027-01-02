@@ -38,6 +38,14 @@ public:
     void step(float dt, const std::vector<Vec3>& viewers);
 
     void set_contacts(ContactWorld* world) { contacts_ = world; }
+    // Queue support: wake near props and move their bodies before the global contact pass; finish afterwards.
+    void prepare(const std::vector<Vehicle*>& cars, float dt);
+    void finish(float dt, const std::vector<Vec3>& viewers);
+    bool collide_one(Vehicle& car, size_t index, float dt, PropHit* hit);
+    std::vector<PropBody*> awake_bodies() const;
+    size_t body_index(const PropBody& body) const;
+    // Queue callback after a car/prop contact: numbers the hit for sound and counts a knocked-over prop.
+    bool record_car_touch(const PropBody& body, const PropContact& contact, bool was_standing, size_t car, PropHit& hit);
     std::vector<StreetPropPose> poses() const;
     // Boxes of all props a car can hit, for a driver who steers around them.
     std::vector<Box3> obstacles() const;

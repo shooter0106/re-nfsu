@@ -112,7 +112,7 @@ public:
     [[nodiscard]] rigid::ContactMaterial against_fixed(rigid::ContactMaterial material) const;
     // Wall contact: push the car `depth` metres out along normal (horizontal part only) and take away the speed into
     // the wall (Contact::ResolveImpulse 0x46bae0). Without `point` the deepest points of the hull take the impulse.
-    // Returns the size of the impulse (0 if the car already moves away).
+    // A depth of 0 still resolves the impulse of a touch found on the hull gap. Returns the size of the impulse.
     float resolve_contact(Vec3 normal, float depth, const Vec3* point = nullptr, FixedBody other = upright_wall());
 
     // The body against the road and ceilings, right after step() and before anything else moves the car
@@ -132,6 +132,8 @@ public:
     // Car against a street prop, dt: the step both have just moved by. The prop comes loose or, below its limit, holds
     // the car like a post. vehicle_props.cpp.
     bool collide(PropBody& prop, float dt, PropContact* contact = nullptr);
+    [[nodiscard]] bool probe_train(const ConvexHull& hull, const Mat4& frame, Vec3 velocity, float dt,
+                                   float& back) const;
 
     // A car of another game (vehicle_motion.cpp). The wheels keep their springs, the tank its contents.
     [[nodiscard]] VehicleMotion motion() const;
@@ -399,7 +401,7 @@ private:
     [[nodiscard]] bool bottom_out_impulses();
     [[nodiscard]] int rest_test();
     bool rest_stabilize();
-    void aero_forces();
+    void aero_forces(int wheels_on_ground = -1);
     void post_step();
     void solve_contacts();
     void tire_forces(Wheel& w);
@@ -441,6 +443,7 @@ private:
     void nitrous_stop();
     int64_t ticks() const { return int64_t(time_ * 4000.0f); }    // float: the same on every system
     float hold_at(const PropBody& prop, const BodyTouch& touch);  // vehicle_props.cpp
+    bool resolve_prop_touch(PropBody& prop, const BodyTouch& touch, float dt, PropContact* contact_out);
     float collision_inv_mass() const;
     float collision_inertia_scale() const;
     float collision_term(Vec3 r, Vec3 n) const;

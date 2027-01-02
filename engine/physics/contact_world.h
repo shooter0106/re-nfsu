@@ -8,6 +8,9 @@
 #include <vector>
 
 #include "core/math.h"
+#include "physics/body_contact.h"
+#include "physics/convex_hull.h"
+#include "physics/road_contacts.h"
 
 namespace nfsu {
 
@@ -15,6 +18,12 @@ class Vehicle;
 class PropBody;
 class Train;
 class TrackCollision;
+
+// One train part in the global queue: its hull and the way from the previous to the current frame.
+struct TrainPartPath {
+    const ConvexHull* hull = nullptr;
+    BodyPath path;
+};
 
 enum class ContactBodyKind : uint8_t { Vehicle, Prop, TrackPolygon, Train };
 
@@ -40,16 +49,28 @@ public:
     static ContactBodyKey vehicle_key(const Vehicle& v);
     static ContactBodyKey prop_key(const PropBody& p);
     static ContactBodyKey polygon_key(uint32_t index);
-    static ContactBodyKey train_key(const Train& t);
+    static ContactBodyKey train_key(const Train& t, uint32_t part = 0);
 
     // Tests one car pair, creates or updates its witness and resolves the contact with Vehicle::collide.
     bool collide(Vehicle& a, Vehicle& b, float* impulse = nullptr);
-    // One global pass over the stepped racers: road/ceilings/walls and car-car contacts are taken earliest first
-    // with the shared contact budget. on_car_hit reports a resolved car pair.
-    void resolve_track_and_cars(const TrackCollision& collision, const std::vector<Vehicle*>& cars,
-                                const std::function<void(Vehicle&, Vehicle&, float)>& on_car_hit);
+    using TrainPartPath = nfsu::TrainPartPath;
+    // Results of the global earliest-first contact pass. The physics of each contact is already applied.
+    struct ContactCallbacks {
+        std::function<void(Vehicle&, Vehicle&, float)> car_hit;
+        std::function<void(Vehicle&, PropBody&, const PropContact&, bool was_standing, float car_speed)>
+            car_prop_hit;
+        std::function<void(PropBody&, PropBody&)> prop_hit;
+        std::function<void(Vehicle&, float)> train_hit;
+    };
+    // One global pass over all bodies that moved this frame: road/ceilings/walls, car-car, car-prop, prop-prop,
+    // prop-track and car-train contacts are taken earliest first with the shared contact budget (20, 2 per pair).
+    void resolve_contacts(const TrackCollision& collision, const std::vector<Vehicle*>& cars,
+                          const std::vector<PropBody*>& props, const std::vector<TrainPartPath>& train_parts,
+                          float dt, const Train* train, const ContactCallbacks& callbacks);
     // Marks a touch of any two bodies in the current frame.
     void mark_touch(const ContactBodyKey& a, const ContactBodyKey& b, bool crash = false);
+    // Forgets every pair of a body that is gone (a prop put back or removed).
+    void forget(const ContactBodyKey& body);
     void mark_vehicle_touch(const Vehicle& v, const ContactBodyKey& other, bool crash = false);
     // Global contact budget of one frame: at most 20 contacts (0x700e5c), shared by track, cars, props and train.
     [[nodiscard]] bool can_contact() const { return contacts_left_ > 0; }

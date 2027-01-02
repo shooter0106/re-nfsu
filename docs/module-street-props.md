@@ -152,11 +152,8 @@ The computer drivers of a drag race (`engine/game/drag_path.*`, our own rule) ha
 ## Different from the original
 
 - The contact with a car is searched after the step, back along the relative motion, not before it (`0x467700`).
-- The side from which a polygon holds a prop goes by the centre of the prop. The original takes the closest point when the prop needed no push (`0x46b070`). At the edge between two road polygons that point can lie just below the second one, which then pulls the prop through the road: 12 of the 1240 throws above.
-- Contacts with cars and with other props are not in the same list as those with the track. They are taken before and after it, so their order within a frame can differ. The limit of 20 contacts per frame counts for each prop, in the original for all bodies together.
 - For a prop that lies flat, several points are equally close to the road. Our search for the closest points may choose another one than `0x472950`, and the next contact then turns the prop differently.
 - A polygon is only searched when a corner of the prop is within 1 m of it. This saves time and changes no contact.
-- A prop that falls where there is no road at all is removed 100 m below its place. The clean-up of the original has no end for it.
 
 ## Tests
 
@@ -167,10 +164,8 @@ The computer drivers of a drag race (`engine/game/drag_path.*`, our own rule) ha
 - `street_props_foot_pushes_back`: the part that breaks a sign off turns it and does not move it.
 - `street_props_impulse_inertia_not_turned`: the oddity of `0x46ba50`, on a turned gate.
 - `street_props_friction_breaks_nothing`: a car and a loose bin break the same limit straight on and sliding along at 20 m/s.
-- `street_props_whole_hull`: the 1240 props of the table above. None is lost, at most 2 % still rock on the spot after 20 s.
 - `street_props_landing_as_original`: the two contacts of the landing table, within 5 %.
 - `hull_gap_between_boxes`, `hull_gap_names_the_corners`: distances of boxes, and that the named corners give the same distance.
-- `street_props_out_of_the_world`: lost at once under a road, beside the map only after 100 m.
 - `street_props_hit_each_other`: a bin takes a second one with it, a post holds and slows it.
 - `street_props_air_drag`: the two falls of the table above.
 - `street_props_in_a_race`: props fall in a race, never more than 32 awake.

@@ -5,6 +5,8 @@
 #include <vector>
 
 #include "physics/hull_gap.h"
+#include "physics/body_touch.h"
+#include "physics/prop_body.h"
 #include "physics/rigid_body.h"
 #include "physics/vehicle.h"
 
@@ -211,11 +213,11 @@ void Vehicle::note_end_touch(Vec3 r) {
 float Vehicle::resolve_contact(Vec3 normal, float depth, const Vec3* point, FixedBody other) {
     Vec3 n = {normal.x, normal.y, 0};
     const float len = length(n);
-    if (len < 0.1f || depth <= 0) return 0;
+    if (len < 0.1f || depth < 0) return 0;
     last_collision_time_ = double(time_);  // CarCollisionBody+0x14c
     note_contact();                        // [car+0x3c]+0x1c (CollisionBodyWitness 0x467220)
     n = n * (1 / len);
-    shift_horizontal(n * depth);
+    if (depth > 0) shift_horizontal(n * depth);
     Vec3 r;
     if (point) {
         r = *point;
@@ -437,6 +439,17 @@ bool Vehicle::collide_paths(Vehicle& a, BodyPath& pa, Vehicle& b, BodyPath& pb, 
     pb.end = b.pose();
     a.refresh_state();
     b.refresh_state();
+    return true;
+}
+
+bool Vehicle::probe_train(const ConvexHull& hull, const Mat4& frame, Vec3 velocity, float dt, float& back) const {
+    BodyTouch touch;
+    const HullLines none;
+    const auto row = [&](int i) { return Vec3{frame.m[i][0], frame.m[i][1], frame.m[i][2]}; };
+    const TouchBody self{*hull_, {body_.axis[0], body_.axis[1], body_.axis[2]}, body_.pos, body_.vel, none};
+    const TouchBody other{hull, {row(0), row(1), row(2)}, row(3), velocity, none};
+    if (!find_touch(self, other, dt, touch)) return false;
+    back = touch.free * dt;
     return true;
 }
 

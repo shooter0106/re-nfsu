@@ -1349,12 +1349,13 @@ bool Vehicle::bottom_out_impulses() {
 // and then 0.1 m below the centre of gravity. Downforce grows linearly with speed, is scaled by cos^4 between velocity
 // and nose and acts one metre in front of and behind the centre of gravity, so it holds the pitch angle. In the air the
 // original splits the sum 0.4 / 0.41 and scales it with up.z. The slipstream (car+0x47c) only takes away drag.
-void Vehicle::aero_forces() {
+void Vehicle::aero_forces(int wheels_on_ground) {
     if (!aero_active_) return;                         // PhysicsMover+0x50+0x30 = car+0x38 == 0 or 2
+    if (wheels_on_ground < 0) wheels_on_ground = wheels_on_ground_;
     const float power = mover_ == Mover::Full ? effective_power_scale() : power_scale_;
     const float s = length(body_.vel) / power;  // aero+8 from PhysicsMover::ApplyPowerScale 0x479160
     const float coast = 1.0f - throttle_;              // aero+0x10
-    const bool grounded = float(wheels_on_ground_) * 0.25f >= kAeroGrounded;
+    const bool grounded = float(wheels_on_ground) * 0.25f >= kAeroGrounded;
     const float k = -(info_.drag * (1.0f - slipstream_) * s * (coast * (kCoastDrag - 1.0f) + 1.0f));
     add_force_at(body_.force, body_.torque, body_.vel * k, {0, 0, grounded ? coast * kCoastArm : 0.0f});
 
@@ -1362,7 +1363,7 @@ void Vehicle::aero_forces() {
     const float c = std::max(dot(dir, body_.axis[0]), 0.0f);
     const float lift = c * c * c * c * (grounded ? 1.0f : std::max(body_.axis[2].z, 0.0f)) * s;
     float front = info_.aero[0], rear = info_.aero[1];
-    if (wheels_on_ground_ == 0) {
+    if (wheels_on_ground == 0) {
         const float sum = front + rear;
         front = sum * kAirFrontShare;
         rear = sum * kAirRearShare;

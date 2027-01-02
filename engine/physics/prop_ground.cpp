@@ -56,13 +56,6 @@ float height_over(const PropGround& ground, Vec3 p) {
 
 }  // namespace
 
-// When and where a prop touched a polygon.
-struct PropBody::GroundTouch {
-    float back = 0;  // s before the end of the last step
-    Vec3 push;       // the way out of the polygon when no moment without overlap was found
-    Vec3 point;
-};
-
 void PropBody::find_ground(float dt, const TrackCollision& collision) {
     std::vector<PropGround> before = std::move(near_);
     near_.clear();
@@ -169,11 +162,13 @@ PropBody::GroundTouch PropBody::touch_of(PropGround& ground) const {
         (gap.distance <= kInside ? inside : apart) = touch.back;
     }
     const bool deep = gap.distance <= kInside;
-    // 0x46b070: the side of the first contact, remembered for as long as the two are near. Own: always by the centre.
-    // Without a push the original goes by the closest point of the prop. At the edge between two road polygons that can
-    // lie just below the plane of the second one, which then pulls the prop through the road.
+    // 0x46b070: the side of the first contact, remembered for as long as the two are near. Where no push is needed,
+    // the closest point of the prop decides, else its centre.
     const float middle = deep ? -kPolygonThickness * 0.5f : 0.0f;
-    if (ground.side == 0) ground.side = height_over(ground, pose.position) < middle ? -1.0f : 1.0f;
+    if (ground.side == 0) {
+        const Vec3 at = deep ? pose.position : pose.position + gap.on_a;
+        ground.side = height_over(ground, at) < middle ? -1.0f : 1.0f;
+    }
     if (deep) touch.push = way_out(ground, pose, gap);
     // 0x46b8c0: the middle between the closest points
     touch.point = pose.position + touch.push + (gap.on_a + gap.on_b) * 0.5f;

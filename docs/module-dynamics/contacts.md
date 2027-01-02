@@ -60,7 +60,7 @@ A car with all four wheels on the ground (car+0x3cc == 4) takes the impulse of a
 
 This holds only while the contact pair is marked at +0x10. 0x465eb4 sets the mark when the contact brings a car into reset state 1: impulse of 30 or more, one of the cars in state 0 until then, and the other body is a car or a train (type 4, 0x4663d0). Walls and street props never get there. A new pair starts without the mark (0x4656b7).
 
-Implemented in `Vehicle::collide` for two cars (`Vehicle::crash_arm`), test `dynamics_crash_stays_flat`. Different here: the mark of the original lasts until the two bodies part. The engine has no pairs and shortens the arm for the crashing hit alone. Train contacts go through `Train::collide` and `Vehicle::collide_with_train`, tested by `train_hits_player`.
+Implemented in `Vehicle::collide` for two cars (`Vehicle::crash_arm`), test `dynamics_crash_stays_flat`. Train contacts go through `Train::collide` and `Vehicle::collide_with_train`, tested by `train_hits_player`.
 
 ## Contact search
 
@@ -115,7 +115,6 @@ So the 0.6 of the road only counts for a car on its roof or side. The restitutio
 **Different here:**
 
 - A new polygon body is 1 m deep for its first test and thin after that (0x467db0). Here it is always thin. The two differ only if the hull gets through a polygon within one frame, which takes 65 m/s straight down.
-- The sparks are missing (0x465830). The sounds: [module-audio](../module-audio/impacts-and-wind.md#hits-on-walls-the-road-and-cars).
 
 Reference cases, GOLF at 60 Hz (tests `collision_car_on_roof`, `collision_car_on_side`, `collision_car_floor`). They are numbers of the engine, not measured in the original:
 

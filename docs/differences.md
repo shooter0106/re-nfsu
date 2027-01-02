@@ -128,11 +128,8 @@ This page compares re-nfsu with the PC version of Speed.exe 1.4. The links lead 
 - [Contact counts](module-dynamics.md) count resolved hits per step for reset state and timing. The original counts collision pairs.
 - [Fixed bodies](module-dynamics/contacts.md) include cars without a rigid body in the original. Every car here has a rigid body.
 - [Car hits on street props](module-street-props.md) are traced back along relative motion after the step.
-- [Prop support](module-street-props.md) uses the centre of the prop to choose the side of a polygon, even when no push was needed.
-- [Prop contacts](module-street-props.md) process cars and other props separately from the track. The limit of 20 contacts per frame applies per prop.
 - [Flat props](module-street-props.md) can turn differently when several corners are equally close to the road and the solver picks a different one.
 - [Prop collision search](module-street-props.md) considers polygons within 1 m of a corner.
-- [Lost props](module-street-props.md) disappear after falling 100 m where there is no road.
 
 **Cameras, graphics and sound**
 
