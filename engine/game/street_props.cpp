@@ -58,6 +58,7 @@ std::vector<PropHit> StreetProps::collide(Vehicle& car, float dt) {
     const float reach =
         car.info().hull ? car.info().hull->radius : std::sqrt(dot(car.info().dimensions, car.info().dimensions)) * 0.5f;
     for (size_t i = 0; i < props_.size(); ++i) {
+        if (contacts_ && !contacts_->can_contact()) break;
         Prop& prop = props_[i];
         if (!prop.type || prop.gone) continue;
         if (!prop.body || prop.body->state() == PropState::Standing) {
@@ -68,7 +69,10 @@ std::vector<PropHit> StreetProps::collide(Vehicle& car, float dt) {
         const bool stood = prop.body->state() == PropState::Standing;
         PropContact contact;
         if (!car.collide(*prop.body, dt, &contact)) continue;
-        if (contacts_) contacts_->mark_vehicle_touch(car, ContactWorld::prop_key(*prop.body), false);
+        if (contacts_) {
+            if (!contacts_->take_contact()) break;
+            contacts_->mark_vehicle_touch(car, ContactWorld::prop_key(*prop.body), false);
+        }
         if (contact.impulse > 0)
             hits.push_back({0, i, prop.type->smack_type, contact.point, contact.first_speed, car_speed});
         if (stood && prop.body->state() != PropState::Standing) ++knocked_over_;
@@ -91,6 +95,7 @@ bool StreetProps::may_go(const Prop& prop, const std::vector<Vec3>& viewers) con
 void StreetProps::collide_with_others(size_t i, float dt) {
     PropBody& body = *props_[i].body;
     for (size_t k = 0; k < props_.size(); ++k) {
+        if (contacts_ && !contacts_->can_contact()) return;
         Prop& other = props_[k];
         if (k == i || !other.type || other.gone) continue;
         const bool loose = other.body && other.body->state() == PropState::Loose;
@@ -102,7 +107,10 @@ void StreetProps::collide_with_others(size_t i, float dt) {
             other.untouched = 0;
         }
         if (body.collide(*other.body, dt)) {
-            if (contacts_) contacts_->mark_touch(ContactWorld::prop_key(body), ContactWorld::prop_key(*other.body));
+            if (contacts_) {
+                if (!contacts_->take_contact()) return;
+                contacts_->mark_touch(ContactWorld::prop_key(body), ContactWorld::prop_key(*other.body));
+            }
             if (stands && other.body->state() != PropState::Standing) ++knocked_over_;
         }
     }

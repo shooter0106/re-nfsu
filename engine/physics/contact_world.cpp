@@ -51,10 +51,12 @@ void ContactWorld::mark_vehicle_touch(const Vehicle& v, const ContactBodyKey& ot
 
 bool ContactWorld::collide(Vehicle& a, Vehicle& b, float* impulse) {
     const ContactBodyKey ka = vehicle_key(a), kb = vehicle_key(b);
+    if (!can_contact()) return false;
     Pair& p = find_or_add(ka, kb);
     const double now = double(std::max(a.time_, b.time_));
     const bool hit = Vehicle::collide(a, b, impulse);
     if (hit) {
+        take_contact();
         p.touching = true;
         p.last_touch = now;
         p.crash_mark = a.crash_partner_ == &b || b.crash_partner_ == &a;

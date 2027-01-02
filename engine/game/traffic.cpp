@@ -646,9 +646,13 @@ float Traffic::collide(const Train& train) {
     float most = 0;
     for (TrafficCar& car : cars_) {
         if (car.state == TrafficState::Parked) continue;
+        if (witness_world_ && witness_world_->can_contact() == false) break;
         const float impulse = train.collide(*car.vehicle);
         if (impulse <= 0) continue;
-        if (witness_world_) witness_world_->mark_vehicle_touch(*car.vehicle, ContactWorld::train_key(train), false);
+        if (witness_world_) {
+            witness_world_->take_contact();
+            witness_world_->mark_vehicle_touch(*car.vehicle, ContactWorld::train_key(train), false);
+        }
         car.struck();
         most = (std::max)(most, impulse);
     }

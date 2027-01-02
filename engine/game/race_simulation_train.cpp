@@ -11,8 +11,10 @@ void RaceSimulation::step_train(Train& train, bool running) {
     if (traffic_) traffic_->collide(train);
     for (size_t i = 0; i < racers_.size(); ++i) {
         if (out_of_race(i)) continue;
+        if (!contact_world_.can_contact()) break;
         const float hit = train.collide(*racers_[i].vehicle);
         if (hit <= 0) continue;
+        contact_world_.take_contact();
         contact_world_.mark_vehicle_touch(*racers_[i].vehicle, ContactWorld::train_key(train), false);
         if (drag_ && running && can_crash(i)) drag_->impact(i, hit, CrashInto::Train);
         if (!human(i)) continue;

@@ -45,8 +45,18 @@ public:
     // Marks a touch of any two bodies in the current frame.
     void mark_touch(const ContactBodyKey& a, const ContactBodyKey& b, bool crash = false);
     void mark_vehicle_touch(const Vehicle& v, const ContactBodyKey& other, bool crash = false);
+    // Global contact budget of one frame: at most 20 contacts (0x700e5c), shared by track, cars, props and train.
+    [[nodiscard]] bool can_contact() const { return contacts_left_ > 0; }
+    bool take_contact() {
+        if (contacts_left_ <= 0) return false;
+        --contacts_left_;
+        return true;
+    }
     // Ages active contacts: turned off after 0.3 s without a new one (0x7000d8), drops long-dead witnesses.
-    void begin_frame(double now) { now_ = now; }
+    void begin_frame(double now) {
+        now_ = now;
+        contacts_left_ = kContactsPerFrame;
+    }
     void end_frame(double now);
     // Expires a witness outright (test / simulation reset).
     void clear();
@@ -59,8 +69,10 @@ public:
 
 private:
     Pair& find_or_add(const ContactBodyKey& a, const ContactBodyKey& b);
+    static constexpr int kContactsPerFrame = 20;  // 0x700e5c
     std::vector<Pair> pairs_;
     double now_ = 0;
+    int contacts_left_ = kContactsPerFrame;
 };
 
 }  // namespace nfsu

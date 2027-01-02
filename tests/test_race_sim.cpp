@@ -212,6 +212,12 @@ NFSU_TEST_DATA(vehicle_collide_witness_toi) {
           "track and prop pairs in the same list");
     world.end_frame(20.31);
     check(!world.find(car, polygon)->touching, "track contact hold expires");
+
+    // 20 contacts per frame are shared by all bodies (0x700e5c).
+    world.begin_frame(30.0);
+    int budget = 0;
+    while (world.take_contact()) ++budget;
+    check(budget == 20 && !world.can_contact(), "20 contacts per frame");
 }
 
 NFSU_TEST_DATA(vehicle_crash_camera) {

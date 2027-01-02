@@ -325,6 +325,7 @@ void Vehicle::meet_road(const TrackCollision& collision, ContactWorld* world) {
     std::vector<NearPolygon> near = near_polygons(collision, body_.pos, hull_->radius + moved, held_sides_, ground);
     int taken = 0;
     for (; taken < kContactsPerStep; ++taken) {
+        if (world && !world->can_contact()) break;
         NearPolygon* first = nullptr;
         RoadTouch earliest;
         for (NearPolygon& n : near) {
@@ -334,6 +335,7 @@ void Vehicle::meet_road(const TrackCollision& collision, ContactWorld* world) {
             if (touch && (!first || touch->back > earliest.back)) first = &n, earliest = *touch;
         }
         if (!first) break;
+        if (world && !world->take_contact()) break;
         ++first->contacts;
         if (first->wall)
             take_wall_contact(path, earliest, first->index);
