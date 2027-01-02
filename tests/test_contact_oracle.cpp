@@ -113,6 +113,29 @@ NFSU_TEST_DATA(contact_original_wall_high_speed) {
     check_vec("wall omega", v.angular_velocity(), {-1.06902289f, 1.15904748f, -1.32571375f});
 }
 
+NFSU_TEST_DATA(contact_original_wall_glancing) {
+    const Fpu24 fpu;
+    const FlatGround ground;
+    // A glancing car-wall hit below the brake speed: Contact_IsSideSwipeCandidate (0x46c620) halves restitution
+    // because the arm is not straight ahead, then friction acts along the wall. Values from the ELF oracle.
+    const std::array<float, 9> inertia = {1.805765732f, 0.361770533f, 0.193049165f,
+                                          0.361770533f, 1.051712250f, 0.906150716f,
+                                          0.193049165f, 0.906150716f, 2.457532481f};
+    const PoseInput pose = {{-0.374865488f, 0.606820846f, 0.700888241f},
+                            {0.280578665f, -0.646301897f, 0.709626290f},
+                            {-0.226115026f, 1.270043504f, 0.525356154f},
+                            {-12.902525839f, -3.767304319f, 8.878073225f},
+                            {0.060688038f, 0.783885582f, 0.818783158f}};
+    Vehicle v = make_vehicle(game_dir, ground, 2.110143691f, inertia, pose);
+    const Vec3 point = {0.956840218f, 0.256486437f, 0.249734636f};
+    const Vec3 normal = {0.944398572f, -0.328802884f, 0.0f};
+    const Vec3 arm = point - to_vec(pose.position);
+    const float j = v.resolve_contact(normal, 0.0f, &arm, Vehicle::upright_wall());
+    check(close_to(j, 18.0238476f), "glancing impulse " + std::to_string(j));
+    check_vec("glancing velocity", v.velocity(), {-4.6551857f, -4.96109676f, 7.00352955f});
+    check_vec("glancing omega", v.angular_velocity(), {-0.0432529151f, -1.37428772f, 3.68007398f});
+}
+
 NFSU_TEST_DATA(contact_original_car_pair) {
     const Fpu24 fpu;
     const FlatGround ground;

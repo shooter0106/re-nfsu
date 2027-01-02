@@ -265,9 +265,9 @@ void Vehicle::take_road_contact(BodyPath& path, const RoadTouch& touch, uint32_t
         contact.point = touch.point;
         contact.velocity = body_.vel;
         contact.sliding = rigid::length(closing - touch.normal * approach);
-        contact.road = RoadPolygonHit{polygon, normalize(impulse)};
         Vec3 applied;
         apply_fixed_impulse(r, impulse, &applied);
+        contact.road = RoadPolygonHit{polygon, normalize(applied)};
         contact.impulse = rigid::length(applied);
         road_contacts_.add(contact);
         road_impulse_ = std::max(road_impulse_, contact.impulse);
